@@ -74,7 +74,7 @@ object ArabicAnalyzer {
         if (previous in particles) return "اسم مجرور محتمل" to "وقوعه بعد حرف جر قرينة على الجر، لكن يلزم فحص نوع الكلمة والتركيب."
         if (word in commonPastVerbs) return "فعل ماضٍ محتمل" to "يطابق فعلًا ماضيًا شائعًا؛ قد تتغير القراءة بحسب الضبط والسياق."
         if (looksLikePresentVerb(word)) return "فعل مضارع محتمل" to "تبدأ الكلمة بحرف من أحرف المضارعة؛ هذه قرينة أولية وليست حكمًا قاطعًا."
-        if (beforePrevious in commonPastVerbs || looksLikePresentVerb(beforePrevious)) {
+        if (previous in commonPastVerbs || looksLikePresentVerb(previous)) {
             return "فاعل محتمل" to "قد تكون الكلمة فاعلًا للفعل السابق، لكن يلزم فحص المطابقة والتركيب."
         }
         if (word.endsWith("ون") || word.endsWith("ين") || word.endsWith("ات")) {
