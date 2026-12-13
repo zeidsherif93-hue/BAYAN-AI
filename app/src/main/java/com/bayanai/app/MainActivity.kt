@@ -197,6 +197,13 @@ private fun BayanApp(store: AnalysisStore) {
                                             Text("ملاحظة: " + item.word, color = Gold, fontWeight = FontWeight.Bold)
                                             Text(item.explanation, color = Ivory)
                                         }
+                                        data.sections.forEach { section ->
+                                            Spacer(Modifier.height(16.dp))
+                                            Text(section.title, color = Gold, fontWeight = FontWeight.Bold, fontSize = 17.sp)
+                                            section.items.forEach { detail ->
+                                                Text("• $detail", color = Ivory, fontSize = 13.sp, modifier = Modifier.padding(top = 7.dp))
+                                            }
+                                        }
                                         Spacer(Modifier.height(12.dp))
                                         Text(data.note, color = Muted, fontSize = 12.sp)
                                         message?.let { Text(it, color = Gold, fontSize = 12.sp) }
