@@ -3,6 +3,11 @@ plugins {
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
 }
+val releaseStoreFile = System.getenv("BAYAN_KEYSTORE_PATH")
+val releaseStorePassword = System.getenv("BAYAN_KEYSTORE_PASSWORD")
+val releaseKeyAlias = System.getenv("BAYAN_KEY_ALIAS")
+val releaseKeyPassword = System.getenv("BAYAN_KEY_PASSWORD")
+
 android {
     namespace = "com.bayanai.app"
     compileSdk = 35
@@ -20,13 +25,30 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     kotlinOptions { jvmTarget = "17" }
-
+    signingConfigs {
+        create("stableRelease") {
+            if (!releaseStoreFile.isNullOrBlank()) storeFile = file(releaseStoreFile)
+            if (!releaseStorePassword.isNullOrBlank()) storePassword = releaseStorePassword
+            if (!releaseKeyAlias.isNullOrBlank()) keyAlias = releaseKeyAlias
+            if (!releaseKeyPassword.isNullOrBlank()) keyPassword = releaseKeyPassword
+        }
+    }
     buildTypes {
         getByName("release") {
-            // Temporary preview signing only. Replace with a private release keystore
-            // stored in GitHub Actions secrets before distributing production updates.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName("stableRelease")
             isMinifyEnabled = false
+        }
+    }
+}
+tasks.configureEach {
+    if (name == "validateSigningRelease" || name == "packageRelease") {
+        doFirst {
+            require(!releaseStoreFile.isNullOrBlank() && file(releaseStoreFile).exists()) {
+                "Stable release keystore is missing. Configure BAYAN_KEYSTORE_* GitHub Actions secrets."
+            }
+            require(!releaseStorePassword.isNullOrBlank() && !releaseKeyAlias.isNullOrBlank() && !releaseKeyPassword.isNullOrBlank()) {
+                "Stable release signing secrets are incomplete."
+            }
         }
     }
 }
