@@ -25,7 +25,7 @@ class ArabicAnalyzerTest {
     @Test fun marksPossiblePastVerbsWithoutClaimingCertainty() {
         val result = ArabicAnalyzer.analyze("ذهب الطالب")
         assertEquals("فعل ماضٍ محتمل", result.words[0].role)
-        assertTrue(result.note.contains("ليس إعرابًا آليًا نهائيًا"))
+        assertTrue(result.note.contains("ليس ذكاءً اصطناعيًا"))
     }
 
     @Test fun createsAllAnalysisSections() {
