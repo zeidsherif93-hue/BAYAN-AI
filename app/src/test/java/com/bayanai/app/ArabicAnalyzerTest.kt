@@ -19,7 +19,23 @@ class ArabicAnalyzerTest {
     @Test fun recognizesCommonParticlesAndPronouns() {
         val result = ArabicAnalyzer.analyze("هو في المدرسة")
         assertEquals("ضمير منفصل", result.words[0].role)
-        assertEquals("حرف جر / أداة", result.words[1].role)
+        assertEquals("حرف جر", result.words[1].role)
+    }
+
+    @Test fun recognizesDiacritizedWordsForLookupButPreservesDisplay() {
+        val result = ArabicAnalyzer.analyze("ذَهَبَ الطالبُ")
+        assertEquals("ذَهَبَ", result.words[0].word)
+        assertEquals("فعل ماضٍ محتمل", result.words[0].role)
+    }
+
+    @Test fun recognizesCommonPresentVerbAsPossible() {
+        val result = ArabicAnalyzer.analyze("يكتب الطالب")
+        assertEquals("فعل مضارع محتمل", result.words[0].role)
+    }
+
+    @Test fun identifiesPossiblePrepositionalNoun() {
+        val result = ArabicAnalyzer.analyze("في المدرسة")
+        assertEquals("اسم مجرور محتمل", result.words[1].role)
     }
 
     @Test fun marksPossiblePastVerbsWithoutClaimingCertainty() {
@@ -32,5 +48,10 @@ class ArabicAnalyzerTest {
         val result = ArabicAnalyzer.analyze("العلم، نور.")
         assertEquals("العلم،", result.words[0].word)
         assertEquals("نور.", result.words[1].word)
+    }
+
+    @Test fun addsCautiousSentenceStructureHint() {
+        val result = ArabicAnalyzer.analyze("ذهب الطالب")
+        assertTrue(result.structureHint.contains("تركيبًا فعليًا"))
     }
 }
