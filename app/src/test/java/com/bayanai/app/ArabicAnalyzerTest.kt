@@ -19,18 +19,32 @@ class ArabicAnalyzerTest {
     @Test fun recognizesCommonParticlesAndPronouns() {
         val result = ArabicAnalyzer.analyze("هو في المدرسة")
         assertEquals("ضمير منفصل", result.words[0].role)
-        assertEquals("حرف جر / أداة", result.words[1].role)
+        assertEquals("حرف جر", result.words[1].role)
     }
 
-    @Test fun marksPossiblePastVerbsWithoutClaimingCertainty() {
+    @Test fun identifiesLikelyVerbalSentence() {
         val result = ArabicAnalyzer.analyze("ذهب الطالب")
-        assertEquals("فعل ماضٍ محتمل", result.words[0].role)
-        assertTrue(result.note.contains("ليس إعرابًا آليًا نهائيًا"))
+        assertTrue(result.sections.first().items.first().contains("جملة فعلية"))
+    }
+
+    @Test fun returnsMultipleAnalysisDimensions() {
+        val result = ArabicAnalyzer.analyze("العلم نور")
+        val titles = result.sections.map { it.title }
+        assertTrue(titles.contains("التراكيب والإعراب المحتمل"))
+        assertTrue(titles.contains("البلاغة والصور البيانية"))
+        assertTrue(titles.contains("الصرف والاشتقاق"))
+        assertTrue(titles.contains("المعنى العام والفكرة الأدبية"))
     }
 
     @Test fun preservesOriginalPunctuationInDisplayedWord() {
         val result = ArabicAnalyzer.analyze("العلم، نور.")
         assertEquals("العلم،", result.words[0].word)
         assertEquals("نور.", result.words[1].word)
+    }
+
+    @Test fun removesTashkeelForRuleLookupButPreservesDisplay() {
+        val result = ArabicAnalyzer.analyze("فِي المدرسة")
+        assertEquals("فِي", result.words[0].word)
+        assertEquals("حرف جر", result.words[0].role)
     }
 }
