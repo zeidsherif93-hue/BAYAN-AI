@@ -265,7 +265,7 @@ private fun BayanApp(store: AnalysisStore) {
                                     ) { Text("مسح المفضلة") }
                                     message?.let { Text(it, color = Gold, fontSize = 12.sp) }
                                     Spacer(Modifier.height(12.dp))
-                                    Text("النسخ الاحتياطي يعمل محليًا. أدوات التحليل المتقدم وOCR والتحديثات ما زالت ضمن مراحل التطوير.", color = Muted, fontSize = 12.sp)
+                                    Text("التحليل يعمل محليًا دون حساب أو اتصال مدفوع. النتائج الإعرابية والبلاغية إرشادية وتُظهر مواضع عدم اليقين.", color = Muted, fontSize = 12.sp)
                                 }
                             }
                         }
