@@ -1,6 +1,10 @@
 package com.bayanai.app
 
 import android.os.Bundle
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.content.Intent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.clickable
@@ -20,6 +24,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalContext
 
 private val Ink = Color(0xFF101114)
 private val Panel = Color(0xFF1B1C20)
@@ -44,6 +49,7 @@ private fun BayanApp(store: AnalysisStore) {
     var history by remember { mutableStateOf(store.history()) }
     var favorites by remember { mutableStateOf(store.favorites()) }
     var message by remember { mutableStateOf<String?>(null) }
+    val context = LocalContext.current
 
     fun analyze(text: String) {
         input = text
@@ -105,6 +111,39 @@ private fun BayanApp(store: AnalysisStore) {
                                     Column(Modifier.padding(16.dp)) {
                                         Text("خلاصة التحليل", color = Gold, fontWeight = FontWeight.Bold)
                                         Text(data.summary, color = Ivory)
+                                        Spacer(Modifier.height(10.dp))
+                                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            OutlinedButton(onClick = {
+                                                val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                                val copiedText = buildString {
+                                                    append(data.summary).append("\n")
+                                                    data.words.forEach { append(it.word).append(" — ").append(it.role).append(": ").append(it.explanation).append("\n") }
+                                                    append(data.note)
+                                                }
+                                                clipboard.setPrimaryClip(ClipData.newPlainText("BAYAN AI", copiedText))
+                                                message = "تم نسخ التحليل"
+                                            }) {
+                                                Icon(Icons.Default.ContentCopy, contentDescription = null)
+                                                Spacer(Modifier.width(6.dp))
+                                                Text("نسخ")
+                                            }
+                                            OutlinedButton(onClick = {
+                                                val shareText = buildString {
+                                                    append("تحليل BAYAN AI\n").append(data.summary).append("\n")
+                                                    data.words.forEach { append(it.word).append(" — ").append(it.role).append("\n") }
+                                                    append(data.note)
+                                                }
+                                                val sendIntent = Intent(Intent.ACTION_SEND).apply {
+                                                    type = "text/plain"
+                                                    putExtra(Intent.EXTRA_TEXT, shareText)
+                                                }
+                                                context.startActivity(Intent.createChooser(sendIntent, "مشاركة التحليل"))
+                                            }) {
+                                                Icon(Icons.Default.Share, contentDescription = null)
+                                                Spacer(Modifier.width(6.dp))
+                                                Text("مشاركة")
+                                            }
+                                        }
                                         Spacer(Modifier.height(12.dp))
                                         Row(verticalAlignment = Alignment.CenterVertically) {
                                             Text("تحليل الكلمات", color = Gold, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
