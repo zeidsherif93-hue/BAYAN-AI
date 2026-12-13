@@ -48,7 +48,7 @@ object ArabicAnalyzer {
         .replace("أ", "ا").replace("إ", "ا").replace("آ", "ا")
         .replace("ى", "ي")
 
-    private fun bare(s: String): String = normalize(s).trim('،','؛','.', '؟','! ',':','(',')','"','«','»','[',']','{','}','ـ')
+    private fun bare(s: String): String = normalize(s).trim('،','؛','.', '؟','!',':','(',')','"','«','»','[',']','{','}','ـ')
 
     fun analyze(input: String): AnalysisResult {
         val clean = input.trim()
