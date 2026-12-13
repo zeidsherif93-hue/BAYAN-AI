@@ -10,6 +10,8 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+    env:
+      RELEASE_SIGNING_CONFIGURED: ${{ secrets.BAYAN_KEYSTORE_BASE64 != '' }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -25,14 +27,15 @@ jobs:
       - name: Build and test
         run: gradle :app:testDebugUnitTest :app:assembleDebug
       - name: Restore permanent release keystore
-        if: ${{ github.event_name != 'pull_request' && secrets.BAYAN_KEYSTORE_BASE64 != '' }}
+        if: ${{ github.event_name != 'pull_request' && env.RELEASE_SIGNING_CONFIGURED == 'true' }}
         env:
           BAYAN_KEYSTORE_BASE64: ${{ secrets.BAYAN_KEYSTORE_BASE64 }}
         run: |
           mkdir -p "$RUNNER_TEMP/bayan-signing"
           echo "$BAYAN_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/bayan-signing/bayan-release.jks"
+          test -s "$RUNNER_TEMP/bayan-signing/bayan-release.jks"
       - name: Build permanently signed release APK
-        if: ${{ github.event_name != 'pull_request' && secrets.BAYAN_KEYSTORE_BASE64 != '' }}
+        if: ${{ github.event_name != 'pull_request' && env.RELEASE_SIGNING_CONFIGURED == 'true' }}
         env:
           BAYAN_KEYSTORE_PATH: ${{ runner.temp }}/bayan-signing/bayan-release.jks
           BAYAN_KEYSTORE_PASSWORD: ${{ secrets.BAYAN_KEYSTORE_PASSWORD }}
@@ -40,7 +43,7 @@ jobs:
           BAYAN_KEY_PASSWORD: ${{ secrets.BAYAN_KEY_PASSWORD }}
         run: gradle :app:assembleRelease
       - name: Upload stable release APK
-        if: success() && github.event_name != 'pull_request' && secrets.BAYAN_KEYSTORE_BASE64 != ''
+        if: ${{ success() && github.event_name != 'pull_request' && env.RELEASE_SIGNING_CONFIGURED == 'true' }}
         uses: actions/upload-artifact@v4
         with:
           name: BAYAN-AI-stable-release
