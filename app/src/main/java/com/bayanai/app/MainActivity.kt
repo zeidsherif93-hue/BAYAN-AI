@@ -194,9 +194,20 @@ private fun BayanApp(store: AnalysisStore) {
                                         }
                                         selectedWord?.let { item ->
                                             Spacer(Modifier.height(10.dp))
-                                            Text("ملاحظة: " + item.word, color = Gold, fontWeight = FontWeight.Bold)
+                                            Text("تفاصيل الكلمة: " + item.word, color = Gold, fontWeight = FontWeight.Bold)
                                             Text(item.explanation, color = Ivory)
+                                            Text("الإعراب/الصيغة: " + item.caseOrForm, color = Muted, fontSize = 13.sp)
+                                            Text("الجذر التقريبي: " + item.root, color = Muted, fontSize = 13.sp)
+                                            Text("الوزن/البنية: " + item.pattern, color = Muted, fontSize = 13.sp)
+                                            Text("المعنى: " + item.meaning, color = Muted, fontSize = 13.sp)
                                         }
+                                        Spacer(Modifier.height(16.dp))
+                                        DetailSection("التراكيب والإعراب الإرشادي", data.syntax)
+                                        DetailSection("الصرف والاشتقاق", data.morphology)
+                                        DetailSection("البلاغة والمحسنات", data.rhetoric)
+                                        DetailSection("معاني المفردات", data.vocabulary)
+                                        Text("الفكرة والقراءة الأدبية", color = Gold, fontWeight = FontWeight.Bold)
+                                        Text(data.literaryReading, color = Ivory, fontSize = 13.sp)
                                         Spacer(Modifier.height(12.dp))
                                         Text(data.note, color = Muted, fontSize = 12.sp)
                                         message?.let { Text(it, color = Gold, fontSize = 12.sp) }
@@ -254,13 +265,42 @@ private fun BayanApp(store: AnalysisStore) {
                                     ) { Text("مسح المفضلة") }
                                     message?.let { Text(it, color = Gold, fontSize = 12.sp) }
                                     Spacer(Modifier.height(12.dp))
-                                    Text("النسخ الاحتياطي يعمل محليًا. أدوات التحليل المتقدم وOCR والتحديثات ما زالت ضمن مراحل التطوير.", color = Muted, fontSize = 12.sp)
+                                    Text("التحليل يعمل محليًا دون حساب أو اتصال مدفوع. النتائج الإعرابية والبلاغية إرشادية وتُظهر مواضع عدم اليقين.", color = Muted, fontSize = 12.sp)
                                 }
                             }
                         }
                     }
                     Spacer(Modifier.height(24.dp))
                 }
+            }
+        }
+    }
+}
+
+
+@Composable
+private fun DetailSection(title: String, items: List<DetailItem>) {
+    if (items.isEmpty()) return
+    var expanded by remember(title) { mutableStateOf(false) }
+    Column(Modifier.fillMaxWidth().padding(top = 10.dp)) {
+        Surface(
+            color = Color(0xFF24252A),
+            shape = RoundedCornerShape(14.dp),
+            modifier = Modifier.fillMaxWidth().clickable { expanded = !expanded }
+        ) {
+            Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(title, color = Color(0xFFD8B66A), fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                Icon(if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                    contentDescription = if (expanded) "إخفاء" else "عرض", tint = Color(0xFFD8B66A))
+            }
+        }
+        if (expanded) {
+            items.forEach { item ->
+                Column(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 7.dp)) {
+                    Text(item.title, color = Color(0xFFD8B66A), fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                    Text(item.detail, color = Color(0xFFF3EBDD), fontSize = 13.sp)
+                }
+                HorizontalDivider(color = Color(0xFF34353A))
             }
         }
     }

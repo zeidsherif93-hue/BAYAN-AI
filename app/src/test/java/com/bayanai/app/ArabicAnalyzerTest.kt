@@ -19,13 +19,28 @@ class ArabicAnalyzerTest {
     @Test fun recognizesCommonParticlesAndPronouns() {
         val result = ArabicAnalyzer.analyze("هو في المدرسة")
         assertEquals("ضمير منفصل", result.words[0].role)
-        assertEquals("حرف جر / أداة", result.words[1].role)
+        assertEquals("حرف جر", result.words[1].role)
     }
 
     @Test fun marksPossiblePastVerbsWithoutClaimingCertainty() {
         val result = ArabicAnalyzer.analyze("ذهب الطالب")
         assertEquals("فعل ماضٍ محتمل", result.words[0].role)
-        assertTrue(result.note.contains("ليس إعرابًا آليًا نهائيًا"))
+        assertTrue(result.note.contains("ليس ذكاءً اصطناعيًا"))
+    }
+
+    @Test fun createsAllAnalysisSections() {
+        val result = ArabicAnalyzer.analyze("العلم نور والحياة أمل")
+        assertTrue(result.syntax.isNotEmpty())
+        assertTrue(result.morphology.isNotEmpty())
+        assertTrue(result.rhetoric.isNotEmpty())
+        assertTrue(result.vocabulary.isNotEmpty())
+        assertFalse(result.literaryReading.isBlank())
+    }
+
+    @Test fun reportsAmbiguityInsteadOfInventingCertainIraab() {
+        val result = ArabicAnalyzer.analyze("في طريق العلم")
+        assertTrue(result.note.contains("ليس ذكاءً اصطناعيًا"))
+        assertTrue(result.words.any { it.caseOrForm.contains("محتمل") || it.caseOrForm.contains("غير محسوم") })
     }
 
     @Test fun preservesOriginalPunctuationInDisplayedWord() {
