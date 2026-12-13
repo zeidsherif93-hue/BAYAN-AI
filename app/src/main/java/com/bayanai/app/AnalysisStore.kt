@@ -2,8 +2,9 @@ package com.bayanai.app
 
 import android.content.Context
 import org.json.JSONArray
+import org.json.JSONObject
 
-/** Small, offline-only storage for recent texts and favorites. */
+/** Offline-only storage and portable backup for recent texts and favorites. */
 class AnalysisStore(context: Context) {
     private val prefs = context.getSharedPreferences("bayan_local_store", Context.MODE_PRIVATE)
 
@@ -28,6 +29,34 @@ class AnalysisStore(context: Context) {
         return added
     }
 
+    fun clearHistory() = writeList("history", emptyList())
+    fun clearFavorites() = writeList("favorites", emptyList())
+
+    fun exportBackup(): String {
+        return JSONObject().apply {
+            put("app", "BAYAN AI")
+            put("formatVersion", 1)
+            put("history", JSONArray(history()))
+            put("favorites", JSONArray(favorites()))
+        }.toString(2)
+    }
+
+    fun importBackup(raw: String): Boolean {
+        return runCatching {
+            val root = JSONObject(raw)
+            require(root.optString("app") == "BAYAN AI")
+            require(root.optInt("formatVersion", -1) == 1)
+            val importedHistory = root.optJSONArray("history") ?: JSONArray()
+            val importedFavorites = root.optJSONArray("favorites") ?: JSONArray()
+            fun values(array: JSONArray, limit: Int): List<String> =
+                (0 until array.length()).map { array.optString(it).trim() }
+                    .filter { it.isNotEmpty() }.distinct().take(limit)
+            writeList("history", values(importedHistory, 50))
+            writeList("favorites", values(importedFavorites, 100))
+            true
+        }.getOrDefault(false)
+    }
+
     private fun readList(key: String): List<String> {
         val raw = prefs.getString(key, "[]") ?: "[]"
         return runCatching {
@@ -38,7 +67,7 @@ class AnalysisStore(context: Context) {
 
     private fun writeList(key: String, values: List<String>) {
         val json = JSONArray()
-        values.forEach(json::put)
+        values.forEach { value -> json.put(value) }
         prefs.edit().putString(key, json.toString()).apply()
     }
 }
