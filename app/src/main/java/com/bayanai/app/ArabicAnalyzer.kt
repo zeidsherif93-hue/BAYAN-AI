@@ -37,8 +37,7 @@ object ArabicAnalyzer {
     fun analyze(input: String): AnalysisResult {
         val clean = input.trim()
         if (clean.isEmpty()) return AnalysisResult("اكتب نصًا عربيًا لبدء التحليل.", emptyList(), "")
-        val tokens = Regex("[\\u0621-\\u064A\\u064B-\\u065F\\u0670\\u0640]+|[^\\s]+")
-            .findAll(clean).map { it.value }.toList()
+        val tokens = clean.split(Regex("\\s+")).filter { it.isNotBlank() }
         val normalized = tokens.map(::normalize)
         val words = tokens.mapIndexed { index, original ->
             val w = normalized[index]
