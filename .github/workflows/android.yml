@@ -1,4 +1,4 @@
-name: Android CI
+name: Android CI and Preview Release
 
 on:
   push:
@@ -26,11 +26,12 @@ jobs:
         with:
           gradle-version: '8.9'
       - name: Build and test
-        run: gradle :app:testDebugUnitTest :app:assembleDebug
-      - name: Upload debug APK
+        run: gradle :app:testDebugUnitTest :app:assembleRelease
+      - name: Upload preview release APK
         if: success()
         uses: actions/upload-artifact@v4
         with:
-          name: BAYAN-AI-debug
-          path: app/build/outputs/apk/debug/*.apk
+          name: BAYAN-AI-release-preview
+          path: app/build/outputs/apk/release/*.apk
           if-no-files-found: error
+          retention-days: 30
