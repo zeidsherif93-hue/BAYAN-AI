@@ -5,6 +5,9 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.clickable
@@ -50,6 +53,32 @@ private fun BayanApp(store: AnalysisStore) {
     var favorites by remember { mutableStateOf(store.favorites()) }
     var message by remember { mutableStateOf<String?>(null) }
     val context = LocalContext.current
+    val exportLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/json")
+    ) { uri: Uri? ->
+        if (uri != null) {
+            val saved = runCatching {
+                context.contentResolver.openOutputStream(uri)?.bufferedWriter()?.use { it.write(store.exportBackup()) }
+                    ?: error("تعذر فتح ملف النسخة الاحتياطية")
+            }.isSuccess
+            message = if (saved) "تم تصدير النسخة الاحتياطية" else "تعذر حفظ النسخة الاحتياطية"
+        }
+    }
+    val importLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri: Uri? ->
+        if (uri != null) {
+            val imported = runCatching {
+                context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+                    ?: error("تعذر قراءة الملف")
+            }.getOrNull()?.let { store.importBackup(it) } ?: false
+            if (imported) {
+                history = store.history()
+                favorites = store.favorites()
+            }
+            message = if (imported) "تم استيراد النسخة الاحتياطية" else "الملف غير صالح أو غير مدعوم"
+        }
+    }
 
     fun analyze(text: String) {
         input = text
@@ -201,8 +230,31 @@ private fun BayanApp(store: AnalysisStore) {
                                     Text("الإعدادات", color = Gold, fontSize = 22.sp, fontWeight = FontWeight.Bold)
                                     Spacer(Modifier.height(8.dp))
                                     Text("يُحفظ السجل والمفضلة محليًا على هذا الجهاز. لا يتطلب التطبيق حسابًا أو مفتاح API.", color = Muted)
+                                    Spacer(Modifier.height(16.dp))
+                                    Text("النسخ الاحتياطي", color = Gold, fontWeight = FontWeight.Bold)
+                                    Text("احفظ سجل التحليلات والمفضلة في ملف JSON، أو استعدهما من ملف سابق.", color = Muted, fontSize = 13.sp)
+                                    Spacer(Modifier.height(10.dp))
+                                    Button(
+                                        onClick = { exportLauncher.launch("bayan-ai-backup.json") },
+                                        modifier = Modifier.fillMaxWidth(),
+                                        colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Ink)
+                                    ) { Text("تصدير نسخة احتياطية") }
+                                    OutlinedButton(
+                                        onClick = { importLauncher.launch(arrayOf("application/json", "text/*")) },
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) { Text("استعادة نسخة احتياطية") }
                                     Spacer(Modifier.height(12.dp))
-                                    Text("إصدار تأسيسي قيد التطوير — لا تزال أدوات التحليل المتقدم وOCR والنسخ الاحتياطي قيد التنفيذ.", color = Muted, fontSize = 12.sp)
+                                    OutlinedButton(
+                                        onClick = { store.clearHistory(); history = emptyList(); message = "تم مسح السجل" },
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) { Text("مسح سجل التحليلات") }
+                                    OutlinedButton(
+                                        onClick = { store.clearFavorites(); favorites = emptyList(); message = "تم مسح المفضلة" },
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) { Text("مسح المفضلة") }
+                                    message?.let { Text(it, color = Gold, fontSize = 12.sp) }
+                                    Spacer(Modifier.height(12.dp))
+                                    Text("النسخ الاحتياطي يعمل محليًا. أدوات التحليل المتقدم وOCR والتحديثات ما زالت ضمن مراحل التطوير.", color = Muted, fontSize = 12.sp)
                                 }
                             }
                         }
