@@ -30,5 +30,8 @@ This branch is the isolated development line for converting the BAYAN-AI Android
 - GitHub Actions successfully built and uploaded the initial debug APK for commit `fd2ece1881baf7b8773ed17f5c84b5a761117ade`.
 - The wave progression and contact-damage timing updates are committed as `650f14122f693d7b55c2ad2e9665f7fa5118e639` and `1d3b940051005a6a756aca04221bbaa53d58d156`. Their CI runs are still being checked; the earlier APK does not contain these newer commits.
 - Added a Godot 4.8 source project under `godot/` with a procedurally generated 3D training arena, player capsule, touch movement/look zones, TAG interaction, moving collectible beacons, score and progressive waves.
-- Added a GitHub Actions validation step that downloads the official Godot 4.8 stable Linux editor and runs headless editor/runtime smoke checks before the Android build. The repository is public, so standard GitHub-hosted runner use is free under GitHub's public-repository policy.
-- The Godot 3D source is not yet embedded in the Android APK. The Android app still launches the Compose 2D prototype until the AAR export and host Activity integration are completed and verified.
+- Added an embedded Godot host Activity to the existing Android app, using the official GodotFragment/GodotHost lifecycle pattern. The main menu now exposes a 3D arena launch and keeps the 2D prototype as a fallback.
+- Added the official Godot 4.8 runtime AAR and project AAR dependencies to the Android Gradle configuration.
+- Updated CI to cache the Godot 4.8 editor, Android export templates, and runtime AAR; export the Godot project as an Android AAR; then build/test the single Android app APK. CI uses a concurrency group so newer pushes cancel obsolete builds.
+- The first combined AAR export and Android build is currently being validated; do not mark the embedded 3D APK as complete until the workflow passes and the artifact is present.
+- No paid services or online backend are required for this offline prototype. The project uses freely available Godot and GitHub public-repository workflows.
