@@ -71,6 +71,7 @@ private fun CrashOpsApp() {
     }
 
     LaunchedEffect(inGame) {
+        var damageClock = 0
         while (inGame && health > 0) {
             delay(120)
             if (bots.isEmpty()) {
@@ -94,7 +95,15 @@ private fun CrashOpsApp() {
                         )
                     }
                 }
-                if (damage > 0) health = (health - damage).coerceAtLeast(0)
+                if (damage > 0) {
+                    damageClock += 1
+                    if (damageClock >= 8) {
+                        health = (health - damage).coerceAtLeast(0)
+                        damageClock = 0
+                    }
+                } else {
+                    damageClock = 0
+                }
             }
             if (health <= 0) message = "انتهت الجولة — حاول مرة أخرى"
         }
