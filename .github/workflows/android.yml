@@ -25,6 +25,7 @@ jobs:
             /tmp/godot
             app/libs/godot-lib.aar
           key: crash-ops-godot-4.8-android-v1
+          save-always: true
 
       - name: Install Godot 4.8 and Android export templates
         run: |
@@ -73,6 +74,7 @@ jobs:
 
       - name: Export Godot project as Android AAR
         run: |
+          mkdir -p godot/exportedAARs
           /tmp/godot/Godot_v4.8-stable_linux.x86_64 --headless --path godot --export-release "Android AAR" exportedAARs/crash_ops_godot_project.aar
           test -f godot/exportedAARs/crash_ops_godot_project.aar
 
