@@ -3,20 +3,15 @@ plugins {
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
 }
-val releaseStoreFile = System.getenv("BAYAN_KEYSTORE_PATH")
-val releaseStorePassword = System.getenv("BAYAN_KEYSTORE_PASSWORD")
-val releaseKeyAlias = System.getenv("BAYAN_KEY_ALIAS")
-val releaseKeyPassword = System.getenv("BAYAN_KEY_PASSWORD")
-
 android {
-    namespace = "com.bayanai.app"
+    namespace = "com.crashops.game"
     compileSdk = 35
     defaultConfig {
-        applicationId = "com.bayanai.app"
+        applicationId = "com.crashops.game"
         minSdk = 24
         targetSdk = 35
-        versionCode = 3
-        versionName = "1.2.1"
+        versionCode = 1
+        versionName = "0.1.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     buildFeatures { compose = true }
@@ -25,32 +20,6 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     kotlinOptions { jvmTarget = "17" }
-    signingConfigs {
-        create("stableRelease") {
-            if (!releaseStoreFile.isNullOrBlank()) storeFile = file(releaseStoreFile)
-            if (!releaseStorePassword.isNullOrBlank()) storePassword = releaseStorePassword
-            if (!releaseKeyAlias.isNullOrBlank()) keyAlias = releaseKeyAlias
-            if (!releaseKeyPassword.isNullOrBlank()) keyPassword = releaseKeyPassword
-        }
-    }
-    buildTypes {
-        getByName("release") {
-            signingConfig = signingConfigs.getByName("stableRelease")
-            isMinifyEnabled = false
-        }
-    }
-}
-tasks.configureEach {
-    if (name == "validateSigningRelease" || name == "packageRelease") {
-        doFirst {
-            require(!releaseStoreFile.isNullOrBlank() && file(releaseStoreFile).exists()) {
-                "Stable release keystore is missing. Configure BAYAN_KEYSTORE_* GitHub Actions secrets."
-            }
-            require(!releaseStorePassword.isNullOrBlank() && !releaseKeyAlias.isNullOrBlank() && !releaseKeyPassword.isNullOrBlank()) {
-                "Stable release signing secrets are incomplete."
-            }
-        }
-    }
 }
 dependencies {
     implementation(platform("androidx.compose:compose-bom:2024.10.01"))
