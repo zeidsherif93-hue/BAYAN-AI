@@ -22,6 +22,13 @@ android {
     kotlinOptions { jvmTarget = "17" }
 }
 dependencies {
+    // Official Godot 4.8 runtime AAR is downloaded from the official release in CI.
+    implementation(files("libs/godot-lib.aar"))
+    implementation(fileTree(mapOf("dir" to "godot/exportedAARs", "include" to listOf("**/*.jar", "*.aar"))))
+    implementation(fileTree(mapOf("dir" to "godot/exportedAARs/aar_deps", "include" to listOf("**/*.jar", "*.aar"))))
+    implementation("androidx.fragment:fragment-ktx:1.9.1")
+    implementation("androidx.core:core-splashscreen:1.2.0")
+    implementation("androidx.documentfile:documentfile:1.1.0")
     implementation(platform("androidx.compose:compose-bom:2024.10.01"))
     implementation("androidx.activity:activity-compose:1.9.3")
     implementation("androidx.compose.ui:ui")
