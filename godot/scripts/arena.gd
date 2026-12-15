@@ -50,8 +50,8 @@ func _physics_process(_delta: float) -> void:
 	if player == null:
 		return
 	var keyboard := Vector2(
-		Input.get_action_strength("move_right") - Input.get_action_strength("move_left"),
-		Input.get_action_strength("move_back") - Input.get_action_strength("move_forward")
+		float(Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT)) - float(Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT)),
+		float(Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN)) - float(Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP))
 	)
 	var input_vector := move_vector
 	if keyboard.length() > 0.05:
@@ -93,6 +93,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			_update_joystick(event.position)
 		elif event.index == look_touch_id:
 			_rotate_camera(event.relative)
+	elif event is InputEventMouseButton and event.pressed:
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	elif event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		_rotate_camera(event.relative)
 	elif event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
