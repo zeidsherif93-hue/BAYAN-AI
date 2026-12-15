@@ -1,0 +1,20 @@
+; Crash Ops 3D prototype — Godot 4.8
+config_version=5
+
+[application]
+config/name="Crash Ops 3D"
+run/main_scene="res://scenes/arena.tscn"
+
+[display]
+window/size/viewport_width=1280
+window/size/viewport_height=720
+window/size/window_width_override=1280
+window/size/window_height_override=720
+window/stretch/mode="canvas_items"
+window/handheld/orientation=1
+
+[rendering]
+renderer/rendering_method="mobile"
+renderer/rendering_method.mobile="mobile"
+textures/default_filters/use_nearest_mipmap_filter=false
+environment/defaults/default_clear_color=Color(0.025, 0.04, 0.055, 1)
