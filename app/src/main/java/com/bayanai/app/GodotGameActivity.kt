@@ -1,7 +1,6 @@
 package com.crashops.game
 
 import android.os.Bundle
-import android.view.View
 import android.widget.FrameLayout
 import androidx.fragment.app.FragmentActivity
 import org.godotengine.godot.Godot
@@ -20,7 +19,7 @@ class GodotGameActivity : FragmentActivity(), GodotHost {
         super.onCreate(savedInstanceState)
 
         val container = FrameLayout(this).apply {
-            id = View.generateViewId()
+            id = 0x00C0A5
             layoutParams = FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT,
                 FrameLayout.LayoutParams.MATCH_PARENT
