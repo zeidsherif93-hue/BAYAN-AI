@@ -1,17 +1,15 @@
-name: Android CI and Stable Release
+name: Crash Ops Android Build
 on:
   push:
-    branches: [ main ]
+    branches: [ crash-ops-development ]
   pull_request:
-    branches: [ main ]
+    branches: [ crash-ops-development ]
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
   build:
     runs-on: ubuntu-latest
-    env:
-      RELEASE_SIGNING_CONFIGURED: ${{ secrets.BAYAN_KEYSTORE_BASE64 != '' }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -24,29 +22,13 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-      - name: Build and test
+      - name: Build and test Crash Ops
         run: gradle :app:testDebugUnitTest :app:assembleDebug
-      - name: Restore permanent release keystore
-        if: ${{ github.event_name != 'pull_request' && env.RELEASE_SIGNING_CONFIGURED == 'true' }}
-        env:
-          BAYAN_KEYSTORE_BASE64: ${{ secrets.BAYAN_KEYSTORE_BASE64 }}
-        run: |
-          mkdir -p "$RUNNER_TEMP/bayan-signing"
-          echo "$BAYAN_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/bayan-signing/bayan-release.jks"
-          test -s "$RUNNER_TEMP/bayan-signing/bayan-release.jks"
-      - name: Build permanently signed release APK
-        if: ${{ github.event_name != 'pull_request' && env.RELEASE_SIGNING_CONFIGURED == 'true' }}
-        env:
-          BAYAN_KEYSTORE_PATH: ${{ runner.temp }}/bayan-signing/bayan-release.jks
-          BAYAN_KEYSTORE_PASSWORD: ${{ secrets.BAYAN_KEYSTORE_PASSWORD }}
-          BAYAN_KEY_ALIAS: ${{ secrets.BAYAN_KEY_ALIAS }}
-          BAYAN_KEY_PASSWORD: ${{ secrets.BAYAN_KEY_PASSWORD }}
-        run: gradle :app:assembleRelease
-      - name: Upload stable release APK
-        if: ${{ success() && github.event_name != 'pull_request' && env.RELEASE_SIGNING_CONFIGURED == 'true' }}
+      - name: Upload Crash Ops debug APK
+        if: ${{ success() }}
         uses: actions/upload-artifact@v4
         with:
-          name: BAYAN-AI-stable-release
-          path: app/build/outputs/apk/release/*.apk
+          name: Crash-Ops-debug-apk
+          path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
           retention-days: 30
