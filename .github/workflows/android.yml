@@ -13,26 +13,68 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-      - name: Validate Godot 4.8 project
+
+      - name: Cache Godot editor, Android templates and runtime AAR
+        uses: actions/cache@v4
+        with:
+          path: |
+            /home/runner/.local/share/godot/export_templates/4.8.stable
+            /tmp/godot
+            app/libs/godot-lib.aar
+          key: crash-ops-godot-4.8-android-v1
+
+      - name: Install Godot 4.8 and Android export templates
         run: |
-          curl -L --fail --retry 3 https://github.com/godotengine/godot/releases/download/4.8-stable/Godot_v4.8-stable_linux.x86_64.zip -o /tmp/godot.zip
-          unzip -q /tmp/godot.zip -d /tmp/godot
-          GODOT_BIN="$(find /tmp/godot -type f -name 'Godot_v4.8-stable_linux.x86_64' -print -quit)"
-          test -n "$GODOT_BIN"
-          chmod +x "$GODOT_BIN"
-          "$GODOT_BIN" --headless --editor --path godot --quit
-          "$GODOT_BIN" --headless --path godot --quit-after 3
+          mkdir -p /tmp/godot /home/runner/.local/share/godot/export_templates/4.8.stable app/libs
+          if [ ! -x /tmp/godot/Godot_v4.8-stable_linux.x86_64 ]; then
+            curl -L --fail --retry 3 https://github.com/godotengine/godot/releases/download/4.8-stable/Godot_v4.8-stable_linux.x86_64.zip -o /tmp/godot.zip
+            unzip -q /tmp/godot.zip -d /tmp/godot
+            chmod +x /tmp/godot/Godot_v4.8-stable_linux.x86_64
+          fi
+          if [ ! -f /home/runner/.local/share/godot/export_templates/4.8.stable/android_source.zip ]; then
+            curl -L --fail --retry 3 https://github.com/godotengine/godot/releases/download/4.8-stable/Godot_v4.8-stable_export_templates.tpz -o /tmp/godot-templates.tpz
+            mkdir -p /tmp/godot-templates
+            unzip -q /tmp/godot-templates.tpz -d /tmp/godot-templates
+            cp -a /tmp/godot-templates/templates/. /home/runner/.local/share/godot/export_templates/4.8.stable/
+          fi
+          if [ ! -f app/libs/godot-lib.aar ]; then
+            curl -L --fail --retry 3 https://github.com/godotengine/godot/releases/download/4.8-stable/godot-lib.4.8.stable.template_release.aar -o app/libs/godot-lib.aar
+          fi
+          /tmp/godot/Godot_v4.8-stable_linux.x86_64 --version
+          test -f /home/runner/.local/share/godot/export_templates/4.8.stable/android_source.zip
+          test -f app/libs/godot-lib.aar
+
       - name: Set up Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK packages
+        run: sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Validate Godot project
+        run: |
+          GODOT_BIN=/tmp/godot/Godot_v4.8-stable_linux.x86_64
+          "$GODOT_BIN" --headless --editor --path godot --quit
+          "$GODOT_BIN" --headless --path godot --quit-after 3
+
+      - name: Export Godot project as Android AAR
+        run: |
+          /tmp/godot/Godot_v4.8-stable_linux.x86_64 --headless --path godot --export-release "Android AAR" exportedAARs/crash_ops_godot_project.aar
+          test -f godot/exportedAARs/crash_ops_godot_project.aar
+
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
+
       - name: Build and test Crash Ops
         run: gradle :app:testDebugUnitTest :app:assembleDebug
+
       - name: Upload Crash Ops debug APK
         if: ${{ success() }}
         uses: actions/upload-artifact@v4
