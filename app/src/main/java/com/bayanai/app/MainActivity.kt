@@ -1,6 +1,7 @@
 package com.crashops.game
 
 import android.os.Bundle
+import android.content.Intent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.Canvas
@@ -15,6 +16,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -48,6 +50,7 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 private fun CrashOpsApp() {
+    val context = LocalContext.current
     var inGame by remember { mutableStateOf(false) }
     var playerX by remember { mutableFloatStateOf(.5f) }
     var playerY by remember { mutableFloatStateOf(.78f) }
@@ -129,15 +132,20 @@ private fun CrashOpsApp() {
                     )
                     Spacer(Modifier.height(28.dp))
                     Button(
-                        onClick = { resetGame() },
+                        onClick = { context.startActivity(Intent(context, GodotGameActivity::class.java)) },
                         modifier = Modifier.fillMaxWidth().height(56.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Night),
                         shape = RoundedCornerShape(16.dp)
                     ) {
-                        Text("ابدأ التدريب", fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                        Text("ابدأ ساحة 3D", fontSize = 17.sp, fontWeight = FontWeight.Bold)
                     }
+                    OutlinedButton(
+                        onClick = { resetGame() },
+                        modifier = Modifier.fillMaxWidth().height(52.dp),
+                        shape = RoundedCornerShape(16.dp)
+                    ) { Text("تجربة النموذج 2D", color = Mint) }
                     Spacer(Modifier.height(12.dp))
-                    Text("نسخة تجريبية 0.2 • Offline", color = Color.Gray, fontSize = 11.sp)
+                    Text("نسخة تجريبية • Offline", color = Color.Gray, fontSize = 11.sp)
                 }
             } else {
                 Column(Modifier.fillMaxSize().padding(12.dp)) {
