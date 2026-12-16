@@ -206,7 +206,7 @@ func _build_ui() -> void:
 
 	menu_backdrop = ColorRect.new()
 	menu_backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	menu_backdrop.color = Color(0.012, 0.025, 0.045, 1.0)
+	menu_backdrop.color = Color(0.012, 0.025, 0.045, 0.58)
 	menu_backdrop.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(menu_backdrop)
 	status_label = _make_label(root, Vector2(22, 14), Vector2(390, 34), 19, Color(1.0, 0.72, 0.25))
@@ -359,19 +359,19 @@ func _show_main_menu() -> void:
 	brand.add_theme_constant_override("separation", 14)
 	layout.add_child(brand)
 	var title := Label.new()
-	title.text = "CRASH OPS"
+	title.text = "كراش أوبس"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.add_theme_font_size_override("font_size", 42)
 	title.add_theme_color_override("font_color", Color(1.0, 0.69, 0.18))
 	brand.add_child(title)
 	var subtitle := Label.new()
-	subtitle.text = "OFFLINE COMBAT OPERATIONS"
+	subtitle.text = "عمليات قتالية فردية بدون إنترنت"
 	subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	subtitle.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	subtitle.add_theme_font_size_override("font_size", 15)
 	brand.add_child(subtitle)
 	var briefing := Label.new()
-	briefing.text = "SELECT YOUR NEXT OPERATION\n\nFour combat zones • Operator customization • Tactical armory"
+	briefing.text = "اختر مهمتك القادمة\n\nأربع مناطق قتالية • تخصيص الجندي • مخزن الأسلحة"
 	briefing.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	briefing.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	briefing.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -428,7 +428,7 @@ func _show_map_select() -> void:
 	var goal_row := HBoxContainer.new()
 	column.add_child(goal_row)
 	for goal in [30, 45, 60]:
-		_add_menu_button(goal_row, str(goal) + " TARGET", func(): selected_goal = goal)
+		_add_menu_button(goal_row, "هدف " + str(goal), func(): selected_goal = goal)
 	_add_menu_button(column, "العودة للرئيسية", func(): _show_main_menu())
 
 func _show_operator() -> void:
