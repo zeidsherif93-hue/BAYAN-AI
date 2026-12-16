@@ -46,12 +46,10 @@ jobs:
           CRASHOPS_KEYSTORE_BASE64: ${{ secrets.CRASHOPS_KEYSTORE_BASE64 }}
           CRASHOPS_KEYSTORE_PASSWORD: ${{ secrets.CRASHOPS_KEYSTORE_PASSWORD }}
           CRASHOPS_KEY_ALIAS: ${{ secrets.CRASHOPS_KEY_ALIAS }}
-          CRASHOPS_KEY_PASSWORD: ${{ secrets.CRASHOPS_KEY_PASSWORD }}
         run: |
           test -n "$CRASHOPS_KEYSTORE_BASE64" || { echo "Missing CRASHOPS_KEYSTORE_BASE64 repository secret"; exit 1; }
           test -n "$CRASHOPS_KEYSTORE_PASSWORD" || { echo "Missing CRASHOPS_KEYSTORE_PASSWORD repository secret"; exit 1; }
           test -n "$CRASHOPS_KEY_ALIAS" || { echo "Missing CRASHOPS_KEY_ALIAS repository secret"; exit 1; }
-          test -n "$CRASHOPS_KEY_PASSWORD" || { echo "Missing CRASHOPS_KEY_PASSWORD repository secret"; exit 1; }
           mkdir -p /tmp/crashops-signing
           echo "$CRASHOPS_KEYSTORE_BASE64" | base64 --decode > /tmp/crashops-signing/crashops-release.jks
           test -s /tmp/crashops-signing/crashops-release.jks
@@ -63,12 +61,12 @@ jobs:
           values = {
               'keystore/release=""': 'keystore/release="' + os.environ['CRASHOPS_KEYSTORE_PATH'] + '"',
               'keystore/release_user=""': 'keystore/release_user="' + os.environ['CRASHOPS_KEY_ALIAS'] + '"',
-              'keystore/release_password=""': 'keystore/release_password="' + os.environ['CRASHOPS_KEY_PASSWORD'] + '"',
+              'keystore/release_password=""': 'keystore/release_password="' + os.environ['CRASHOPS_KEYSTORE_PASSWORD'] + '"',
           }
           for old, new in values.items(): s = s.replace(old, new)
           open(p, 'w', encoding='utf-8').write(s)
           PY
-          echo "CRASHOPS_KEYSTORE_PASSWORD is validated as a repository secret; key alias/password are injected only for this build."
+          echo "Release signing key and password are injected only for this build."
       - name: Validate Godot project
         run: |
           /tmp/godot/Godot_v4.8-stable_linux.x86_64 --headless --editor --path godot --quit
