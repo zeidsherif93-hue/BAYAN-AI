@@ -334,7 +334,7 @@ func _show_main_menu() -> void:
 	subtitle.add_theme_font_size_override("font_size", 15)
 	brand.add_child(subtitle)
 	var briefing := Label.new()
-	briefing.text = "SELECT YOUR NEXT OPERATION\\n\\nFour combat zones • Operator customization • Tactical armory"
+	briefing.text = "SELECT YOUR NEXT OPERATION\n\nFour combat zones • Operator customization • Tactical armory"
 	briefing.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	briefing.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	briefing.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
