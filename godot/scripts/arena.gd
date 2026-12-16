@@ -382,9 +382,9 @@ func _show_operator() -> void:
 	balance.text = "CREDITS: %d   •   SELECTED: %s" % [coins, selected_skin]
 	column.add_child(balance)
 	for skin in ["STANDARD", "DESERT SCOUT", "ARCTIC UNIT", "NIGHT OPS", "ELITE GUARD"]:
-		var price := 0 if skin == "STANDARD" else 120 + (["DESERT SCOUT", "ARCTIC UNIT", "NIGHT OPS", "ELITE GUARD"].find(skin) * 80)
+		var price: int = 0 if skin == "STANDARD" else 120 + (["DESERT SCOUT", "ARCTIC UNIT", "NIGHT OPS", "ELITE GUARD"].find(skin) * 80)
 		var owned := owned_skins.has(skin)
-		var caption := ("EQUIPPED  " if selected_skin == skin else ("SELECT  " if owned else "UNLOCK %d  " % price)) + skin
+		var caption: String = ("EQUIPPED  " if selected_skin == skin else ("SELECT  " if owned else "UNLOCK %d  " % price)) + skin
 		_add_menu_button(column, caption, func():
 			if owned_skins.has(skin):
 				selected_skin = skin
