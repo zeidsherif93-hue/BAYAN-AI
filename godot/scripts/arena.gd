@@ -1094,15 +1094,24 @@ func _update_enemies(delta: float) -> void:
 				enemy.set_meta("patrol_point", enemy.global_position + Vector3(rng.randf_range(-10, 10), 0, rng.randf_range(-10, 10)))
 		if distance > 1.7:
 			var direction: Vector3 = to_player.normalized() if state == "CHASE" else (Vector3(enemy.get_meta("patrol_point")) - enemy.global_position).normalized()
-			enemy.velocity.x = direction.x * (2.15 if state == "CHASE" else 0.85)
-			enemy.velocity.z = direction.z * (2.15 if state == "CHASE" else 0.85)
+			# Simple local steering: enemies turn around nearby solid cover instead of pushing into it.
+			var probe_from := enemy.global_position + Vector3.UP * 0.65
+			var probe_to := probe_from + direction * 2.2
+			var probe := PhysicsRayQueryParameters3D.create(probe_from, probe_to)
+			probe.exclude = [enemy.get_rid()]
+			var obstacle_hit := get_world_3d().direct_space_state.intersect_ray(probe)
+			if not obstacle_hit.is_empty():
+				var side := Vector3(-direction.z, 0.0, direction.x)
+				direction = (side * (1.0 if int(enemy.get_instance_id()) % 2 == 0 else -1.0) + direction * 0.18).normalized()
+			enemy.velocity.x = direction.x * (2.35 if state == "CHASE" else 1.05)
+			enemy.velocity.z = direction.z * (2.35 if state == "CHASE" else 1.05)
 			enemy.move_and_slide()
 			if Vector2(direction.x, direction.z).length() > 0.05:
-				enemy.rotation.y = lerp_angle(enemy.rotation.y, atan2(-direction.x, -direction.z), 0.1)
+				enemy.rotation.y = lerp_angle(enemy.rotation.y, atan2(-direction.x, -direction.z), minf(1.0, delta * 5.5))
 		var attack_clock := float(enemy.get_meta("attack_clock", 1.0)) - delta
 		if distance < 12.0 and attack_clock <= 0.0:
-			_take_player_damage(rng.randf_range(5.0, 9.0))
-			attack_clock = 1.45
+			_take_player_damage(rng.randf_range(4.0, 7.0))
+			attack_clock = 1.7
 		enemy.set_meta("attack_clock", attack_clock)
 
 func _take_player_damage(amount: float) -> void:
