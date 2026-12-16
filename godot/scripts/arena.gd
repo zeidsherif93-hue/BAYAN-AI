@@ -1,56 +1,107 @@
 extends Node3D
 
-const ARENA_SIZE := 22.0
-const TARGET_DISTANCE := 4.8
+# Crash Ops - playable offline combat prototype.
+# Combat is deliberately arcade-style; no real-world weapon handling simulation.
+
+const MAPS := {
+	"underground": {"title": "UNDERGROUND MAZE", "floor": Color(0.055, 0.075, 0.085), "wall": Color(0.12, 0.16, 0.18), "light": Color(0.42, 0.58, 0.68), "fog": Color(0.025, 0.04, 0.055)},
+	"factory": {"title": "ABANDONED FACTORY", "floor": Color(0.12, 0.105, 0.085), "wall": Color(0.24, 0.19, 0.13), "light": Color(0.92, 0.58, 0.25), "fog": Color(0.07, 0.045, 0.025)},
+	"desert": {"title": "DESERT OUTPOST", "floor": Color(0.42, 0.31, 0.18), "wall": Color(0.32, 0.25, 0.16), "light": Color(1.0, 0.76, 0.42), "fog": Color(0.18, 0.12, 0.055)},
+	"ice": {"title": "FROZEN BASE", "floor": Color(0.36, 0.48, 0.56), "wall": Color(0.22, 0.34, 0.43), "light": Color(0.58, 0.82, 1.0), "fog": Color(0.08, 0.14, 0.2)}
+}
+
+# Fictional arcade weapon profiles: values are game balance, not real-world specifications.
+const ARCADE_KITS := [
+	{"name":"PULSE-9", "damage":34.0, "delay":0.34, "range":48.0, "mag":12},
+	{"name":"VOLT REVOLVER", "damage":58.0, "delay":0.62, "range":55.0, "mag":6},
+	{"name":"FALCON SMG", "damage":19.0, "delay":0.105, "range":34.0, "mag":30},
+	{"name":"VECTOR BURST", "damage":22.0, "delay":0.13, "range":38.0, "mag":28},
+	{"name":"NOVA CARBINE", "damage":29.0, "delay":0.19, "range":58.0, "mag":30},
+	{"name":"SHADOW RIFLE", "damage":32.0, "delay":0.22, "range":62.0, "mag":27},
+	{"name":"TITAN MARKSMAN", "damage":43.0, "delay":0.42, "range":76.0, "mag":20},
+	{"name":"BREACHER", "damage":14.0, "delay":0.78, "range":20.0, "mag":8},
+	{"name":"AUTO BREACHER", "damage":11.0, "delay":0.22, "range":22.0, "mag":16},
+	{"name":"GHOST RAIL", "damage":90.0, "delay":1.05, "range":100.0, "mag":5},
+	{"name":"HEAVY PULSE", "damage":24.0, "delay":0.16, "range":48.0, "mag":55},
+	{"name":"COMET LAUNCHER", "damage":100.0, "delay":1.35, "range":70.0, "mag":3}
+]
+
+const ROUND_GOAL := 30
+const MAX_ACTIVE_ENEMIES := 7
+const WORLD_HALF := 34.0
 
 var player: CharacterBody3D
 var camera: Camera3D
-var hud: Label
-var targets: Array[Dictionary] = []
-var score := 0
-var wave := 1
-var elapsed := 0.0
+var hud_layer: CanvasLayer
+var menu_panel: PanelContainer
+var status_label: Label
+var ammo_label: Label
+var objective_label: Label
+var health_bar: ProgressBar
+var minimap: Control
+var minimap_player: ColorRect
+var minimap_enemy_nodes: Array[ColorRect] = []
+var enemies: Array[CharacterBody3D] = []
+var obstacles: Array[Vector3] = []
+var selected_map := "underground"
+var selected_goal := ROUND_GOAL
+var kills := 0
+var coins := 0
+var player_health := 100.0
+var max_health := 100.0
+var respawn_timer := 0.0
+var fire_cooldown := 0.0
+var reload_timer := 0.0
+var is_reloading := false
+var is_sprinting := false
+var is_crouching := false
+var scope_enabled := false
+var game_started := false
+var round_finished := false
 var yaw := 0.0
-var pitch := -0.38
-var jump_requested := false
-var sprint_active := false
-var energy := 100.0
+var pitch := -0.12
 var move_touch_id := -1
 var look_touch_id := -1
 var move_origin := Vector2.ZERO
 var move_vector := Vector2.ZERO
-var look_delta := Vector2.ZERO
 var joystick_base: ColorRect
 var joystick_knob: ColorRect
-
+var active_kit := 0
+var ammo_in_mag := 12
+var reserve_ammo := 48
+var enemy_spawn_clock := 0.0
+var rng := RandomNumberGenerator.new()
+var damage_flash: ColorRect
+var map_visible := true
+var world_root: Node3D
+var ui_font_color := Color(0.91, 0.94, 0.96)
 
 func _ready() -> void:
-	_build_world()
-	_build_player()
-	_build_hud()
-	_spawn_wave()
-
+	rng.randomize()
+	_build_ui()
+	_show_main_menu()
 
 func _process(delta: float) -> void:
-	elapsed += delta
-	look_delta = Vector2.ZERO
-	for entry in targets:
-		var node: Node3D = entry["node"]
-		if is_instance_valid(node):
-			var phase: float = entry["phase"]
-			var speed: float = entry["speed"]
-			var origin: Vector3 = entry["origin"]
-			node.position = origin + Vector3(
-				sin(elapsed * speed + phase) * 1.15,
-				sin(elapsed * 1.7 + phase) * 0.22,
-				cos(elapsed * speed + phase) * 1.15
-			)
-			node.rotate_y(delta * 0.8)
-	_update_hud()
+	fire_cooldown = maxf(0.0, fire_cooldown - delta)
+	if is_reloading:
+		reload_timer -= delta
+		if reload_timer <= 0.0:
+			_finish_reload()
+	if respawn_timer > 0.0:
+		respawn_timer -= delta
+		if respawn_timer <= 0.0 and game_started and not round_finished:
+			_respawn_player()
+	if game_started and not round_finished:
+		_update_enemies(delta)
+		enemy_spawn_clock += delta
+		if enemies.size() < MAX_ACTIVE_ENEMIES and kills < selected_goal and enemy_spawn_clock > 1.7:
+			enemy_spawn_clock = 0.0
+			_spawn_enemy()
+		_update_minimap()
+		_update_hud()
 
-
-func _physics_process(_delta: float) -> void:
-	if player == null:
+func _physics_process(delta: float) -> void:
+	if not game_started or player == null or respawn_timer > 0.0:
 		return
 	var keyboard := Vector2(
 		float(Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT)) - float(Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT)),
@@ -63,35 +114,32 @@ func _physics_process(_delta: float) -> void:
 	var right := camera.global_basis.x
 	forward.y = 0.0
 	right.y = 0.0
-	var direction := (right.normalized() * input_vector.x + forward.normalized() * -input_vector.y)
+	var direction := right.normalized() * input_vector.x + forward.normalized() * -input_vector.y
 	if direction.length() > 1.0:
 		direction = direction.normalized()
-	var delta := get_physics_process_delta_time()
-	var sprinting := sprint_active and energy > 1.0 and direction.length() > 0.05
-	var move_speed := 8.0 if sprinting else 5.2
-	if sprinting:
-		energy = maxf(0.0, energy - 26.0 * delta)
+	var speed := 3.0 if is_crouching else (8.0 if (is_sprinting or Input.is_key_pressed(KEY_SHIFT)) else 5.2)
+	player.velocity.x = direction.x * speed
+	player.velocity.z = direction.z * speed
+	if player.is_on_floor():
+		if Input.is_key_pressed(KEY_SPACE):
+			player.velocity.y = 6.2
 	else:
-		energy = minf(100.0, energy + 17.0 * delta)
-	player.velocity.x = direction.x * move_speed
-	player.velocity.z = direction.z * move_speed
-	if jump_requested and player.is_on_floor():
-		player.velocity.y = 8.0
-	jump_requested = false
-	player.velocity.y -= 22.0 * delta
+		player.velocity.y -= 19.0 * delta
 	player.move_and_slide()
-	player.rotation.y = lerp_angle(player.rotation.y, atan2(-direction.x, -direction.z), 0.14) if direction.length() > 0.08 else player.rotation.y
-
+	if direction.length() > 0.08:
+		player.rotation.y = lerp_angle(player.rotation.y, atan2(-direction.x, -direction.z), 0.16)
 
 func _unhandled_input(event: InputEvent) -> void:
+	if not game_started:
+		return
 	if event is InputEventScreenTouch:
 		if event.pressed:
-			var screen_size := get_viewport().get_visible_rect().size
-			if event.position.x < screen_size.x * 0.46 and event.position.y > screen_size.y * 0.36 and move_touch_id == -1:
+			var size := get_viewport().get_visible_rect().size
+			if event.position.x < size.x * 0.42 and event.position.y > size.y * 0.34 and move_touch_id == -1:
 				move_touch_id = event.index
 				move_origin = event.position
 				_update_joystick(event.position)
-			elif event.position.x < screen_size.x * 0.84 and look_touch_id == -1:
+			elif event.position.x < size.x * 0.86 and look_touch_id == -1:
 				look_touch_id = event.index
 		else:
 			if event.index == move_touch_id:
@@ -102,67 +150,332 @@ func _unhandled_input(event: InputEvent) -> void:
 				look_touch_id = -1
 	elif event is InputEventScreenDrag:
 		if event.index == move_touch_id:
-			move_vector = ((event.position - move_origin) / 72.0).limit_length(1.0)
+			move_vector = ((event.position - move_origin) / 70.0).limit_length(1.0)
 			_update_joystick(event.position)
 		elif event.index == look_touch_id:
 			_rotate_camera(event.relative)
-	elif event is InputEventMouseButton and event.pressed:
-		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	elif event is InputEventMouseButton:
+		if event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
+			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+			_fire()
 	elif event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		_rotate_camera(event.relative)
-	elif event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
-		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-
+	elif event is InputEventKey and event.pressed:
+		match event.keycode:
+			KEY_ESCAPE:
+				Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+				_pause_game()
+			KEY_R:
+				_start_reload()
+			KEY_1, KEY_2, KEY_3, KEY_4:
+				_equip_kit(int(event.keycode) - KEY_1)
+			KEY_Q:
+				_equip_kit(posmod(active_kit - 1, ARCADE_KITS.size()))
+			KEY_C:
+				_toggle_scope()
+			KEY_TAB:
+				map_visible = not map_visible
+				if minimap != null:
+					minimap.visible = map_visible
+			KEY_CTRL:
+				is_crouching = not is_crouching
 
 func _rotate_camera(relative: Vector2) -> void:
-	yaw -= relative.x * 0.0035
-	pitch = clamp(pitch - relative.y * 0.003, -0.85, 0.65)
+	yaw -= relative.x * 0.0032
+	pitch = clampf(pitch - relative.y * 0.0028, -0.72, 0.55)
 	if player != null:
 		player.rotation.y = yaw
 	if camera != null:
 		camera.rotation.x = pitch
 
+func _build_ui() -> void:
+	hud_layer = CanvasLayer.new()
+	add_child(hud_layer)
+	var root := Control.new()
+	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	root.mouse_filter = Control.MOUSE_FILTER_PASS
+	hud_layer.add_child(root)
 
-func _build_world() -> void:
-	var world := WorldEnvironment.new()
-	var environment := Environment.new()
-	environment.background_mode = Environment.BG_COLOR
-	environment.background_color = Color(0.025, 0.04, 0.055)
-	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	environment.ambient_light_color = Color(0.55, 0.68, 0.78)
-	environment.ambient_light_energy = 0.65
-	world.environment = environment
-	add_child(world)
+	status_label = _make_label(root, Vector2(22, 14), Vector2(390, 34), 19, Color(1.0, 0.72, 0.25))
+	objective_label = _make_label(root, Vector2(22, 48), Vector2(360, 28), 16, ui_font_color)
+	ammo_label = _make_label(root, Vector2(22, 80), Vector2(340, 28), 16, ui_font_color)
 
+	health_bar = ProgressBar.new()
+	health_bar.position = Vector2(22, 114)
+	health_bar.size = Vector2(250, 17)
+	health_bar.max_value = 100
+	health_bar.value = 100
+	health_bar.show_percentage = false
+	root.add_child(health_bar)
+
+	minimap = Control.new()
+	minimap.position = Vector2(-174, 18)
+	minimap.anchor_left = 1.0
+	minimap.anchor_right = 1.0
+	minimap.size = Vector2(154, 154)
+	minimap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(minimap)
+	var map_bg := ColorRect.new()
+	map_bg.size = Vector2(154, 154)
+	map_bg.color = Color(0.015, 0.025, 0.035, 0.82)
+	minimap.add_child(map_bg)
+	var border := ReferenceRect.new()
+	border.size = Vector2(154, 154)
+	border.border_color = Color(1.0, 0.72, 0.25, 0.9)
+	border.border_width = 2.0
+	minimap.add_child(border)
+	minimap_player = ColorRect.new()
+	minimap_player.size = Vector2(9, 9)
+	minimap_player.color = Color(0.2, 1.0, 0.42)
+	minimap.add_child(minimap_player)
+
+	joystick_base = ColorRect.new()
+	joystick_base.size = Vector2(116, 116)
+	joystick_base.color = Color(0.3, 0.72, 0.78, 0.18)
+	joystick_base.visible = false
+	joystick_base.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(joystick_base)
+	joystick_knob = ColorRect.new()
+	joystick_knob.size = Vector2(42, 42)
+	joystick_knob.color = Color(0.55, 0.86, 0.9, 0.7)
+	joystick_knob.visible = false
+	joystick_knob.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(joystick_knob)
+
+	_add_touch_button(root, "FIRE", Vector2(-122, -142), Vector2(100, 100), func(): _fire(), Color(0.8, 0.19, 0.12))
+	_add_touch_button(root, "RELOAD", Vector2(-240, -100), Vector2(96, 60), func(): _start_reload(), Color(0.88, 0.62, 0.2))
+	_add_touch_button(root, "RUN", Vector2(-350, -100), Vector2(88, 60), func(): is_sprinting = not is_sprinting, Color(0.22, 0.48, 0.65))
+	_add_touch_button(root, "JUMP", Vector2(-455, -100), Vector2(88, 60), func(): _jump(), Color(0.2, 0.58, 0.48))
+	_add_touch_button(root, "SWAP", Vector2(-240, -174), Vector2(96, 54), func(): _equip_kit(posmod(active_kit + 1, ARCADE_KITS.size())), Color(0.34, 0.4, 0.58))
+
+	damage_flash = ColorRect.new()
+	damage_flash.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	damage_flash.color = Color(0.8, 0.02, 0.02, 0.0)
+	damage_flash.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(damage_flash)
+
+func _make_label(parent: Control, at: Vector2, dimensions: Vector2, font_size: int, tint: Color) -> Label:
+	var label := Label.new()
+	label.position = at
+	label.size = dimensions
+	label.add_theme_font_size_override("font_size", font_size)
+	label.add_theme_color_override("font_color", tint)
+	parent.add_child(label)
+	return label
+
+func _add_touch_button(parent: Control, text_value: String, offset: Vector2, dimensions: Vector2, callback: Callable, tint: Color) -> void:
+	var button := Button.new()
+	button.text = text_value
+	button.size = dimensions
+	button.anchor_left = 1.0
+	button.anchor_right = 1.0
+	button.anchor_top = 1.0
+	button.anchor_bottom = 1.0
+	button.offset_left = offset.x
+	button.offset_right = offset.x + dimensions.x
+	button.offset_top = offset.y
+	button.offset_bottom = offset.y + dimensions.y
+	button.add_theme_font_size_override("font_size", 15)
+	button.add_theme_color_override("font_color", Color.WHITE)
+	var style := StyleBoxFlat.new()
+	style.bg_color = tint.darkened(0.18)
+	style.border_color = tint.lightened(0.35)
+	style.set_border_width_all(2)
+	style.set_corner_radius_all(16)
+	button.add_theme_stylebox_override("normal", style)
+	button.pressed.connect(callback)
+	parent.add_child(button)
+
+func _show_main_menu() -> void:
+	_clear_menu()
+	menu_panel = _new_menu_panel()
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 12)
+	menu_panel.add_child(column)
+	var title := Label.new()
+	title.text = "CRASH OPS"
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_font_size_override("font_size", 42)
+	title.add_theme_color_override("font_color", Color(1.0, 0.69, 0.18))
+	column.add_child(title)
+	var subtitle := Label.new()
+	subtitle.text = "OFFLINE COMBAT OPERATIONS"
+	subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	subtitle.add_theme_font_size_override("font_size", 15)
+	column.add_child(subtitle)
+	_add_menu_button(column, "START SOLO", func(): _show_map_select())
+	_add_menu_button(column, "LOCAL FRIENDS — COMING LATER", func(): _show_notice("اللعب المحلي مع الأصدقاء ضمن مرحلة لاحقة من التطوير."))
+	_add_menu_button(column, "ARMORY — 12 ARCADE KITS", func(): _show_armory())
+	_add_menu_button(column, "SETTINGS / CONTROLS", func(): _show_controls())
+	_add_menu_button(column, "EXIT", func(): get_tree().quit())
+
+func _show_map_select() -> void:
+	_clear_menu()
+	menu_panel = _new_menu_panel()
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 9)
+	menu_panel.add_child(column)
+	var title := Label.new()
+	title.text = "SELECT OPERATION"
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_font_size_override("font_size", 28)
+	title.add_theme_color_override("font_color", Color(1.0, 0.72, 0.24))
+	column.add_child(title)
+	for key in ["underground", "factory", "desert", "ice"]:
+		var map_data: Dictionary = MAPS[key]
+		_add_menu_button(column, str(map_data["title"]), func(): _start_operation(key))
+	var goal_row := HBoxContainer.new()
+	column.add_child(goal_row)
+	for goal in [30, 45, 60]:
+		_add_menu_button(goal_row, str(goal) + " TARGET", func(): selected_goal = goal)
+
+func _show_armory() -> void:
+	_clear_menu()
+	menu_panel = _new_menu_panel()
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 6)
+	menu_panel.add_child(column)
+	var title := Label.new()
+	title.text = "ARCADE ARMORY"
+	title.add_theme_font_size_override("font_size", 25)
+	title.add_theme_color_override("font_color", Color(1.0, 0.72, 0.24))
+	column.add_child(title)
+	for i in range(ARCADE_KITS.size()):
+		var kit: Dictionary = ARCADE_KITS[i]
+		_add_menu_button(column, "%02d  %s" % [i + 1, kit["name"]], func(): _equip_kit(i))
+	_add_menu_button(column, "BACK", func(): _show_main_menu())
+
+func _show_controls() -> void:
+	_show_notice("PC: WASD move • Mouse aim/fire • Shift run • Space jump • R reload • 1-4 swap • Q previous • C scope • Tab map\nPHONE: left drag move • right drag aim • FIRE / RELOAD / RUN / JUMP / SWAP buttons.")
+
+func _show_notice(message: String) -> void:
+	_clear_menu()
+	menu_panel = _new_menu_panel()
+	var column := VBoxContainer.new()
+	menu_panel.add_child(column)
+	var label := Label.new()
+	label.text = message
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label.custom_minimum_size = Vector2(420, 120)
+	column.add_child(label)
+	_add_menu_button(column, "BACK TO MENU", func(): _show_main_menu())
+
+func _new_menu_panel() -> PanelContainer:
+	var panel := PanelContainer.new()
+	panel.anchor_left = 0.5
+	panel.anchor_right = 0.5
+	panel.anchor_top = 0.5
+	panel.anchor_bottom = 0.5
+	panel.offset_left = -250
+	panel.offset_right = 250
+	panel.offset_top = -260
+	panel.offset_bottom = 260
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(0.018, 0.03, 0.045, 0.96)
+	style.border_color = Color(0.92, 0.58, 0.16)
+	style.set_border_width_all(2)
+	style.set_corner_radius_all(18)
+	panel.add_theme_stylebox_override("panel", style)
+	hud_layer.add_child(panel)
+	return panel
+
+func _add_menu_button(parent: Control, caption: String, callback: Callable) -> void:
+	var button := Button.new()
+	button.text = caption
+	button.custom_minimum_size = Vector2(0, 42)
+	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	button.add_theme_font_size_override("font_size", 16)
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(0.09, 0.14, 0.19)
+	style.border_color = Color(0.72, 0.46, 0.16)
+	style.set_border_width_all(1)
+	style.set_corner_radius_all(9)
+	button.add_theme_stylebox_override("normal", style)
+	button.pressed.connect(callback)
+	parent.add_child(button)
+
+func _clear_menu() -> void:
+	if menu_panel != null and is_instance_valid(menu_panel):
+		menu_panel.queue_free()
+	menu_panel = null
+
+func _start_operation(map_key: String) -> void:
+	selected_map = map_key
+	_clear_menu()
+	_build_operation_world()
+	_build_player()
+	kills = 0
+	player_health = max_health
+	ammo_in_mag = int(ARCADE_KITS[active_kit]["mag"])
+	reserve_ammo = ammo_in_mag * 4
+	round_finished = false
+	game_started = true
+	enemy_spawn_clock = 0.0
+	for i in range(MAX_ACTIVE_ENEMIES):
+		_spawn_enemy()
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	_update_hud()
+
+func _build_operation_world() -> void:
+	if world_root != null and is_instance_valid(world_root):
+		world_root.queue_free()
+	world_root = Node3D.new()
+	world_root.name = "OperationWorld"
+	add_child(world_root)
+	enemies.clear()
+	obstacles.clear()
+	var data: Dictionary = MAPS[selected_map]
+	var environment := WorldEnvironment.new()
+	var env := Environment.new()
+	env.background_mode = Environment.BG_COLOR
+	env.background_color = data["fog"]
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = data["light"]
+	env.ambient_light_energy = 0.55
+	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	environment.environment = env
+	world_root.add_child(environment)
 	var sun := DirectionalLight3D.new()
-	sun.rotation_degrees = Vector3(-55, -28, 0)
-	sun.light_energy = 1.25
+	sun.rotation_degrees = Vector3(-48, -32, 0)
+	sun.light_color = data["light"]
+	sun.light_energy = 1.0 if selected_map != "underground" else 0.28
 	sun.shadow_enabled = true
-	add_child(sun)
+	world_root.add_child(sun)
+	_add_box(Vector3(0, -0.5, 0), Vector3(WORLD_HALF * 2, 1, WORLD_HALF * 2), data["floor"], true)
+	# Outer perimeter and map-specific cover/buildings.
+	_add_box(Vector3(0, 2, -WORLD_HALF), Vector3(WORLD_HALF * 2, 4, 1), data["wall"], true)
+	_add_box(Vector3(0, 2, WORLD_HALF), Vector3(WORLD_HALF * 2, 4, 1), data["wall"], true)
+	_add_box(Vector3(-WORLD_HALF, 2, 0), Vector3(1, 4, WORLD_HALF * 2), data["wall"], true)
+	_add_box(Vector3(WORLD_HALF, 2, 0), Vector3(1, 4, WORLD_HALF * 2), data["wall"], true)
+	for i in range(18):
+		var x := rng.randf_range(-27.0, 27.0)
+		var z := rng.randf_range(-27.0, 27.0)
+		if Vector2(x, z).length() < 8.0:
+			x += 13.0
+		var size := Vector3(rng.randf_range(2.0, 5.5), rng.randf_range(1.6, 4.2), rng.randf_range(2.0, 5.0))
+		var pos := Vector3(x, size.y * 0.5, z)
+		var tint: Color = data["wall"]
+		if i % 3 == 0:
+			tint = tint.lightened(0.18)
+		_add_box(pos, size, tint, true)
+		obstacles.append(pos)
+	_add_map_landmarks(data)
 
-	_add_box(Vector3(0, -0.35, 0), Vector3(ARENA_SIZE, 0.7, ARENA_SIZE), Color(0.075, 0.12, 0.15), true)
-	_add_box(Vector3(0, 1.2, -ARENA_SIZE * 0.5), Vector3(ARENA_SIZE, 2.4, 0.5), Color(0.12, 0.19, 0.22), true)
-	_add_box(Vector3(0, 1.2, ARENA_SIZE * 0.5), Vector3(ARENA_SIZE, 2.4, 0.5), Color(0.12, 0.19, 0.22), true)
-	_add_box(Vector3(-ARENA_SIZE * 0.5, 1.2, 0), Vector3(0.5, 2.4, ARENA_SIZE), Color(0.12, 0.19, 0.22), true)
-	_add_box(Vector3(ARENA_SIZE * 0.5, 1.2, 0), Vector3(0.5, 2.4, ARENA_SIZE), Color(0.12, 0.19, 0.22), true)
-
-	for item in [
-		[Vector3(-5.5, 0.8, -3.8), Vector3(2.2, 1.6, 1.4)],
-		[Vector3(5.0, 0.65, -5.0), Vector3(1.6, 1.3, 2.0)],
-		[Vector3(-6.0, 0.55, 4.5), Vector3(2.4, 1.1, 1.5)],
-		[Vector3(5.8, 0.9, 4.0), Vector3(1.5, 1.8, 1.5)],
-		[Vector3(0, 0.55, -7.0), Vector3(3.0, 1.1, 1.1)]
-	]:
-		_add_box(item[0], item[1], Color(0.16, 0.24, 0.27), true)
-
-	_add_floor_lines()
-
-
-func _add_floor_lines() -> void:
-	for i in range(-9, 10, 3):
-		_add_box(Vector3(float(i), 0.012, 0), Vector3(0.025, 0.018, ARENA_SIZE - 1.2), Color(0.12, 0.28, 0.29), false)
-		_add_box(Vector3(0, 0.013, float(i)), Vector3(ARENA_SIZE - 1.2, 0.018, 0.025), Color(0.12, 0.28, 0.29), false)
-
+func _add_map_landmarks(data: Dictionary) -> void:
+	for i in range(8):
+		var post := MeshInstance3D.new()
+		var mesh := CylinderMesh.new()
+		mesh.top_radius = 0.12
+		mesh.bottom_radius = 0.16
+		mesh.height = 3.2
+		post.mesh = mesh
+		var material := StandardMaterial3D.new()
+		material.albedo_color = data["light"]
+		material.emission_enabled = true
+		material.emission = data["light"] * 0.22
+		post.material_override = material
+		post.position = Vector3(-25.0 + float(i) * 7.0, 1.6, -30.0 if i % 2 == 0 else 30.0)
+		world_root.add_child(post)
 
 func _add_box(at: Vector3, dimensions: Vector3, tint: Color, solid: bool) -> void:
 	var mesh_instance := MeshInstance3D.new()
@@ -171,10 +484,10 @@ func _add_box(at: Vector3, dimensions: Vector3, tint: Color, solid: bool) -> voi
 	mesh_instance.mesh = box
 	var material := StandardMaterial3D.new()
 	material.albedo_color = tint
-	material.roughness = 0.82
+	material.roughness = 0.88
 	mesh_instance.material_override = material
 	mesh_instance.position = at
-	add_child(mesh_instance)
+	world_root.add_child(mesh_instance)
 	if solid:
 		var body := StaticBody3D.new()
 		body.position = at
@@ -183,215 +496,307 @@ func _add_box(at: Vector3, dimensions: Vector3, tint: Color, solid: bool) -> voi
 		shape.size = dimensions
 		shape_node.shape = shape
 		body.add_child(shape_node)
-		add_child(body)
-
+		world_root.add_child(body)
 
 func _build_player() -> void:
+	if player != null and is_instance_valid(player):
+		player.queue_free()
 	player = CharacterBody3D.new()
 	player.name = "Player"
-	player.position = Vector3(0, 1.0, 7.0)
+	player.position = Vector3(0, 1.05, 23)
 	add_child(player)
-
 	var collision := CollisionShape3D.new()
 	var capsule := CapsuleShape3D.new()
-	capsule.radius = 0.38
+	capsule.radius = 0.36
 	capsule.height = 1.8
 	collision.shape = capsule
 	player.add_child(collision)
-
-	var body_mesh := MeshInstance3D.new()
-	var capsule_mesh := CapsuleMesh.new()
-	capsule_mesh.radius = 0.38
-	capsule_mesh.height = 1.8
-	body_mesh.mesh = capsule_mesh
-	var player_material := StandardMaterial3D.new()
-	player_material.albedo_color = Color(0.12, 0.72, 0.68)
-	player_material.emission_enabled = true
-	player_material.emission = Color(0.02, 0.18, 0.16)
-	body_mesh.material_override = player_material
-	player.add_child(body_mesh)
-
+	# Stylized tactical silhouette built from simple shapes.
+	_add_player_part(player, CapsuleMesh.new(), Vector3(0, 0, 0), Color(0.12, 0.19, 0.18), Vector3(0.72, 1.0, 0.48))
+	_add_player_part(player, SphereMesh.new(), Vector3(0, 0.78, 0), Color(0.12, 0.15, 0.16), Vector3(0.42, 0.42, 0.42))
+	_add_player_part(player, BoxMesh.new(), Vector3(0, 0.15, 0.3), Color(0.19, 0.22, 0.2), Vector3(0.55, 0.6, 0.2))
 	camera = Camera3D.new()
-	camera.position = Vector3(0, 3.0, 5.5)
-	camera.rotation.x = -0.38
+	camera.position = Vector3(0, 2.7, 5.4)
+	camera.rotation.x = -0.2
 	camera.current = true
+	camera.fov = 76.0
 	player.add_child(camera)
+
+func _add_player_part(parent: Node3D, mesh_resource: Mesh, at: Vector3, tint: Color, scale_value: Vector3) -> void:
+	var part := MeshInstance3D.new()
+	part.mesh = mesh_resource
+	part.position = at
+	part.scale = scale_value
+	var material := StandardMaterial3D.new()
+	material.albedo_color = tint
+	part.material_override = material
+	parent.add_child(part)
+
+func _spawn_enemy() -> void:
+	if world_root == null or not game_started or kills >= selected_goal:
+		return
+	var enemy := CharacterBody3D.new()
+	enemy.add_to_group("hostile")
+	enemy.name = "Hostile_%02d" % (enemies.size() + kills + 1)
+	var angle := rng.randf_range(0.0, TAU)
+	var radius := rng.randf_range(17.0, 29.0)
+	enemy.position = Vector3(cos(angle) * radius, 0.95, sin(angle) * radius)
+	world_root.add_child(enemy)
+	var collision := CollisionShape3D.new()
+	var shape := CapsuleShape3D.new()
+	shape.radius = 0.38
+	shape.height = 1.8
+	collision.shape = shape
+	enemy.add_child(collision)
+	_add_enemy_part(enemy, CapsuleMesh.new(), Vector3(0, 0, 0), Color(0.16, 0.19, 0.21), Vector3(0.78, 1.0, 0.54))
+	_add_enemy_part(enemy, SphereMesh.new(), Vector3(0, 0.78, 0), Color(0.22, 0.12, 0.1), Vector3(0.42, 0.42, 0.42))
+	var bar_bg := MeshInstance3D.new()
+	var bar_mesh := BoxMesh.new()
+	bar_mesh.size = Vector3(0.9, 0.08, 0.04)
+	bar_bg.mesh = bar_mesh
+	bar_bg.position = Vector3(0, 1.55, 0)
+	var bar_mat := StandardMaterial3D.new()
+	bar_mat.albedo_color = Color(0.18, 0.03, 0.025)
+	bar_bg.material_override = bar_mat
+	enemy.add_child(bar_bg)
+	var bar := MeshInstance3D.new()
+	var bar_fill := BoxMesh.new()
+	bar_fill.size = Vector3(0.84, 0.055, 0.05)
+	bar.mesh = bar_fill
+	bar.position = Vector3(0, 1.55, 0.025)
+	var fill_mat := StandardMaterial3D.new()
+	fill_mat.albedo_color = Color(0.2, 0.9, 0.32)
+	bar.material_override = fill_mat
+	enemy.add_child(bar)
+	enemy.set_meta("health", 100.0)
+	enemy.set_meta("health_bar", bar)
+	enemy.set_meta("attack_clock", rng.randf_range(0.7, 1.6))
+	enemy.set_meta("state", "PATROL")
+	enemy.set_meta("patrol_point", enemy.position + Vector3(rng.randf_range(-8, 8), 0, rng.randf_range(-8, 8)))
+	enemies.append(enemy)
+
+func _add_enemy_part(parent: Node3D, mesh_resource: Mesh, at: Vector3, tint: Color, scale_value: Vector3) -> void:
+	var part := MeshInstance3D.new()
+	part.mesh = mesh_resource
+	part.position = at
+	part.scale = scale_value
+	var material := StandardMaterial3D.new()
+	material.albedo_color = tint
+	part.material_override = material
+	parent.add_child(part)
+
+func _fire() -> void:
+	if not game_started or round_finished or is_reloading or fire_cooldown > 0.0 or respawn_timer > 0.0:
+		return
+	if ammo_in_mag <= 0:
+		_start_reload()
+		return
+	var kit: Dictionary = ARCADE_KITS[active_kit]
+	fire_cooldown = float(kit["delay"])
+	ammo_in_mag -= 1
+	var origin := camera.global_position
+	var direction := -camera.global_basis.z
+	var query := PhysicsRayQueryParameters3D.create(origin, origin + direction * float(kit["range"]))
+	query.exclude = [player.get_rid()]
+	var result := get_world_3d().direct_space_state.intersect_ray(query)
+	if not result.is_empty():
+		var hit: Object = result.get("collider")
+		if hit is CharacterBody3D and hit != player and hit.is_in_group("hostile"):
+			_damage_enemy(hit, float(kit["damage"]))
+	_spawn_tracer(origin, origin + direction * minf(float(kit["range"]), 34.0))
+	_update_hud()
+
+func _spawn_tracer(from: Vector3, to: Vector3) -> void:
+	var line := MeshInstance3D.new()
+	var mesh := CylinderMesh.new()
+	mesh.top_radius = 0.018
+	mesh.bottom_radius = 0.018
+	mesh.height = from.distance_to(to)
+	line.mesh = mesh
+	line.position = (from + to) * 0.5
+	line.look_at(to, Vector3.UP)
+	line.rotate_object_local(Vector3.RIGHT, PI * 0.5)
+	var material := StandardMaterial3D.new()
+	material.albedo_color = Color(1.0, 0.73, 0.25)
+	material.emission_enabled = true
+	material.emission = Color(1.0, 0.32, 0.06)
+	line.material_override = material
+	world_root.add_child(line)
+	get_tree().create_timer(0.07).timeout.connect(func():
+		if is_instance_valid(line):
+			line.queue_free()
+	)
+
+func _damage_enemy(enemy: CharacterBody3D, amount: float) -> void:
+	var health := maxf(0.0, float(enemy.get_meta("health", 100.0)) - amount)
+	enemy.set_meta("health", health)
+	var bar: MeshInstance3D = enemy.get_meta("health_bar")
+	bar.scale.x = maxf(0.02, health / 100.0)
+	if health <= 0.0:
+		enemies.erase(enemy)
+		enemy.queue_free()
+		kills += 1
+		coins += 15
+		if kills >= selected_goal:
+			_finish_round()
+	_update_hud()
+
+func _update_enemies(delta: float) -> void:
+	if player == null or respawn_timer > 0.0:
+		return
+	for enemy in enemies.duplicate():
+		if not is_instance_valid(enemy):
+			enemies.erase(enemy)
+			continue
+		var to_player := player.global_position - enemy.global_position
+		var distance := to_player.length()
+		var state := "PATROL"
+		if distance < 28.0:
+			state = "CHASE"
+		enemy.set_meta("state", state)
+		if distance > 1.7:
+			var direction := to_player.normalized() if state == "CHASE" else (Vector3(enemy.get_meta("patrol_point")) - enemy.global_position).normalized()
+			enemy.velocity.x = direction.x * (2.15 if state == "CHASE" else 0.85)
+			enemy.velocity.z = direction.z * (2.15 if state == "CHASE" else 0.85)
+			enemy.move_and_slide()
+			if Vector2(direction.x, direction.z).length() > 0.05:
+				enemy.rotation.y = lerp_angle(enemy.rotation.y, atan2(-direction.x, -direction.z), 0.1)
+		var attack_clock := float(enemy.get_meta("attack_clock", 1.0)) - delta
+		if distance < 12.0 and attack_clock <= 0.0:
+			_take_player_damage(rng.randf_range(5.0, 9.0))
+			attack_clock = 1.45
+		enemy.set_meta("attack_clock", attack_clock)
+
+func _take_player_damage(amount: float) -> void:
+	if respawn_timer > 0.0:
+		return
+	player_health = maxf(0.0, player_health - amount)
+	if damage_flash != null:
+		damage_flash.color = Color(0.75, 0.02, 0.015, 0.22)
+		get_tree().create_timer(0.12).timeout.connect(func():
+			if is_instance_valid(damage_flash):
+				damage_flash.color = Color(0.75, 0.02, 0.015, 0.0)
+		)
+	if player_health <= 0.0:
+		respawn_timer = 3.0
+		if status_label != null:
+			status_label.text = "OPERATOR DOWN — RESPAWNING"
+	_update_hud()
+
+func _respawn_player() -> void:
+	player_health = max_health
+	if player != null:
+		player.global_position = Vector3(0, 1.05, 23)
+		player.velocity = Vector3.ZERO
+	_update_hud()
+
+func _start_reload() -> void:
+	if is_reloading or ammo_in_mag >= int(ARCADE_KITS[active_kit]["mag"]) or reserve_ammo <= 0:
+		return
+	is_reloading = true
+	reload_timer = 1.25
+
+func _finish_reload() -> void:
+	var capacity := int(ARCADE_KITS[active_kit]["mag"])
+	var needed := capacity - ammo_in_mag
+	var loaded := mini(needed, reserve_ammo)
+	ammo_in_mag += loaded
+	reserve_ammo -= loaded
+	is_reloading = false
+	_update_hud()
+
+func _equip_kit(index: int) -> void:
+	active_kit = clampi(index, 0, ARCADE_KITS.size() - 1)
+	ammo_in_mag = int(ARCADE_KITS[active_kit]["mag"])
+	reserve_ammo = ammo_in_mag * 4
+	is_reloading = false
+	_update_hud()
+
+func _toggle_scope() -> void:
+	scope_enabled = not scope_enabled
+	if camera != null:
+		camera.fov = 48.0 if scope_enabled else 76.0
+
+func _jump() -> void:
+	if player != null and player.is_on_floor():
+		player.velocity.y = 6.2
+
+func _finish_round() -> void:
+	round_finished = true
+	game_started = false
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	_clear_menu()
+	menu_panel = _new_menu_panel()
+	var column := VBoxContainer.new()
+	menu_panel.add_child(column)
+	var title := Label.new()
+	title.text = "OPERATION COMPLETE"
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_font_size_override("font_size", 30)
+	title.add_theme_color_override("font_color", Color(1.0, 0.72, 0.24))
+	column.add_child(title)
+	var summary := Label.new()
+	summary.text = "Eliminations: %d / %d\nCoins earned: %d\nOperation: %s" % [kills, selected_goal, coins, MAPS[selected_map]["title"]]
+	summary.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	column.add_child(summary)
+	_add_menu_button(column, "PLAY AGAIN", func(): _show_map_select())
+	_add_menu_button(column, "MAIN MENU", func(): _show_main_menu())
 
+func _pause_game() -> void:
+	if not game_started:
+		return
+	game_started = false
+	_clear_menu()
+	menu_panel = _new_menu_panel()
+	var column := VBoxContainer.new()
+	menu_panel.add_child(column)
+	var title := Label.new()
+	title.text = "PAUSED"
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_font_size_override("font_size", 30)
+	column.add_child(title)
+	_add_menu_button(column, "RESUME", func(): _resume_game())
+	_add_menu_button(column, "MAIN MENU", func(): _show_main_menu())
 
-func _build_hud() -> void:
-	var layer := CanvasLayer.new()
-	add_child(layer)
-	hud = Label.new()
-	hud.position = Vector2(26, 22)
-	hud.add_theme_font_size_override("font_size", 25)
-	hud.add_theme_color_override("font_color", Color(1.0, 0.79, 0.34))
-	layer.add_child(hud)
+func _resume_game() -> void:
+	_clear_menu()
+	game_started = true
 
-	var instructions := Label.new()
-	instructions.text = "LEFT: MOVE     RIGHT: LOOK     TAG: COLLECT BEACON"
-	instructions.anchor_left = 0.5
-	instructions.anchor_right = 0.5
-	instructions.offset_left = -270
-	instructions.offset_right = 270
-	instructions.offset_top = 18
-	instructions.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	instructions.add_theme_font_size_override("font_size", 14)
-	instructions.add_theme_color_override("font_color", Color(0.75, 0.85, 0.88))
-	layer.add_child(instructions)
+func _update_hud() -> void:
+	if status_label == null or not game_started:
+		return
+	var kit: Dictionary = ARCADE_KITS[active_kit]
+	status_label.text = "%s   •   COINS %05d" % [MAPS[selected_map]["title"], coins]
+	objective_label.text = "ELIMINATIONS  %02d / %02d     •     HOSTILES %02d" % [kills, selected_goal, enemies.size()]
+	ammo_label.text = "%s     AMMO %02d / %02d%s" % [kit["name"], ammo_in_mag, reserve_ammo, "   RELOADING" if is_reloading else ""]
+	health_bar.value = player_health
+	health_bar.modulate = Color(0.25, 0.9, 0.35) if player_health > 60.0 else (Color(1.0, 0.72, 0.18) if player_health > 30.0 else Color(0.95, 0.18, 0.12))
 
-	joystick_base = ColorRect.new()
-	joystick_base.size = Vector2(116, 116)
-	joystick_base.color = Color(0.25, 0.85, 0.78, 0.16)
-	joystick_base.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	joystick_base.visible = false
-	layer.add_child(joystick_base)
-	joystick_knob = ColorRect.new()
-	joystick_knob.size = Vector2(42, 42)
-	joystick_knob.color = Color(0.35, 0.92, 0.82, 0.7)
-	joystick_knob.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	joystick_knob.visible = false
-	layer.add_child(joystick_knob)
-
-	var jump_button := Button.new()
-	jump_button.text = "قفز"
-	jump_button.custom_minimum_size = Vector2(104, 68)
-	jump_button.anchor_left = 1.0
-	jump_button.anchor_right = 1.0
-	jump_button.anchor_top = 1.0
-	jump_button.anchor_bottom = 1.0
-	jump_button.offset_left = -270
-	jump_button.offset_right = -160
-	jump_button.offset_top = -102
-	jump_button.offset_bottom = -28
-	jump_button.add_theme_font_size_override("font_size", 21)
-	jump_button.add_theme_color_override("font_color", Color(0.04, 0.08, 0.09))
-	jump_button.add_theme_stylebox_override("normal", _button_style(Color(0.35, 0.82, 0.78)))
-	jump_button.pressed.connect(func(): jump_requested = true)
-	layer.add_child(jump_button)
-
-	var sprint_button := Button.new()
-	sprint_button.text = "اندفاع"
-	sprint_button.custom_minimum_size = Vector2(104, 68)
-	sprint_button.anchor_left = 1.0
-	sprint_button.anchor_right = 1.0
-	sprint_button.anchor_top = 1.0
-	sprint_button.anchor_bottom = 1.0
-	sprint_button.offset_left = -390
-	sprint_button.offset_right = -280
-	sprint_button.offset_top = -102
-	sprint_button.offset_bottom = -28
-	sprint_button.add_theme_font_size_override("font_size", 18)
-	sprint_button.add_theme_color_override("font_color", Color(0.04, 0.08, 0.09))
-	sprint_button.add_theme_stylebox_override("normal", _button_style(Color(0.55, 0.72, 0.94)))
-	sprint_button.button_down.connect(func(): sprint_active = true)
-	sprint_button.button_up.connect(func(): sprint_active = false)
-	layer.add_child(sprint_button)
-
-	var tag_button := Button.new()
-	tag_button.text = "جمع"
-	tag_button.custom_minimum_size = Vector2(112, 76)
-	tag_button.anchor_left = 1.0
-	tag_button.anchor_right = 1.0
-	tag_button.anchor_top = 1.0
-	tag_button.anchor_bottom = 1.0
-	tag_button.offset_left = -142
-	tag_button.offset_right = -26
-	tag_button.offset_top = -112
-	tag_button.offset_bottom = -28
-	tag_button.add_theme_font_size_override("font_size", 23)
-	tag_button.add_theme_color_override("font_color", Color(0.04, 0.08, 0.09))
-	tag_button.add_theme_stylebox_override("normal", _button_style(Color(1.0, 0.79, 0.34)))
-	tag_button.add_theme_stylebox_override("pressed", _button_style(Color(0.85, 0.62, 0.22)))
-	tag_button.pressed.connect(_tag_nearest_target)
-	layer.add_child(tag_button)
-
-
-func _button_style(color: Color) -> StyleBoxFlat:
-	var style := StyleBoxFlat.new()
-	style.bg_color = color
-	style.corner_radius_top_left = 18
-	style.corner_radius_top_right = 18
-	style.corner_radius_bottom_left = 18
-	style.corner_radius_bottom_right = 18
-	return style
-
+func _update_minimap() -> void:
+	if minimap_player == null or player == null or not map_visible:
+		return
+	var pos := player.global_position
+	minimap_player.position = Vector2(77.0 + pos.x / WORLD_HALF * 68.0, 77.0 + pos.z / WORLD_HALF * 68.0) - Vector2(4.5, 4.5)
+	for marker in minimap_enemy_nodes:
+		if is_instance_valid(marker):
+			marker.queue_free()
+	minimap_enemy_nodes.clear()
+	for enemy in enemies:
+		if is_instance_valid(enemy):
+			var marker := ColorRect.new()
+			marker.size = Vector2(6, 6)
+			marker.color = Color(1.0, 0.18, 0.12)
+			marker.position = Vector2(77.0 + enemy.position.x / WORLD_HALF * 68.0, 77.0 + enemy.position.z / WORLD_HALF * 68.0) - Vector2(3, 3)
+			minimap.add_child(marker)
+			minimap_enemy_nodes.append(marker)
 
 func _update_joystick(touch_position: Vector2) -> void:
-	if joystick_base == null:
-		return
 	joystick_base.visible = true
 	joystick_knob.visible = true
 	joystick_base.position = move_origin - Vector2(58, 58)
 	joystick_knob.position = touch_position - Vector2(21, 21)
 
-
 func _hide_joystick() -> void:
 	if joystick_base != null:
 		joystick_base.visible = false
 		joystick_knob.visible = false
-
-
-func _spawn_wave() -> void:
-	var count := mini(3 + wave, 9)
-	for index in range(count):
-		var angle := TAU * float(index) / float(count)
-		var origin := Vector3(cos(angle) * 7.2, 1.15, sin(angle) * 7.2 - 1.0)
-		var beacon := Node3D.new()
-		beacon.position = origin
-		add_child(beacon)
-
-		var orb := MeshInstance3D.new()
-		var sphere := SphereMesh.new()
-		sphere.radius = 0.42
-		sphere.height = 0.84
-		orb.mesh = sphere
-		var material := StandardMaterial3D.new()
-		material.albedo_color = Color(1.0, 0.67, 0.22)
-		material.emission_enabled = true
-		material.emission = Color(0.9, 0.28, 0.04)
-		material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		orb.material_override = material
-		beacon.add_child(orb)
-
-		var halo := MeshInstance3D.new()
-		var halo_mesh := TorusMesh.new()
-		halo_mesh.inner_radius = 0.48
-		halo_mesh.outer_radius = 0.56
-		halo.mesh = halo_mesh
-		halo.rotation.x = PI * 0.5
-		halo.material_override = material
-		beacon.add_child(halo)
-		targets.append({
-			"node": beacon,
-			"origin": origin,
-			"phase": float(index) * 1.7,
-			"speed": 0.45 + float(index % 3) * 0.12
-		})
-
-
-func _tag_nearest_target() -> void:
-	if player == null:
-		return
-	var nearest_index := -1
-	var nearest_distance := TARGET_DISTANCE
-	for index in range(targets.size()):
-		var node: Node3D = targets[index]["node"]
-		if is_instance_valid(node):
-			var distance := player.global_position.distance_to(node.global_position)
-			if distance < nearest_distance:
-				nearest_distance = distance
-				nearest_index = index
-	if nearest_index >= 0:
-		var target: Node3D = targets[nearest_index]["node"]
-		target.queue_free()
-		targets.remove_at(nearest_index)
-		score += 100
-		if targets.is_empty():
-			wave += 1
-			_spawn_wave()
-
-
-func _update_hud() -> void:
-	if hud != null:
-		hud.text = "ساحة الاستكشاف   •   المرحلة %02d   •   النقاط %05d   •   المنارات %02d   •   الطاقة %02d%%" % [wave, score, targets.size(), int(energy)]
