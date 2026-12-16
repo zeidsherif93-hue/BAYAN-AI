@@ -663,14 +663,40 @@ func _clear_menu() -> void:
 	menu_panel = null
 
 func _start_operation(map_key: String) -> void:
+	if not MAPS.has(map_key):
+		_show_notice("OPERATION NOT AVAILABLE.")
+		return
 	selected_map = map_key
 	if menu_backdrop != null:
 		menu_backdrop.visible = false
 	_clear_menu()
+	# Reset every round-scoped state so replaying or changing maps cannot inherit
+	# a previous reload, respawn, sprint, crouch, scope, or touch interaction.
+	respawn_timer = 0.0
+	fire_cooldown = 0.0
+	reload_timer = 0.0
+	is_reloading = false
+	is_sprinting = false
+	is_crouching = false
+	scope_enabled = false
+	map_visible = true
+	move_touch_id = -1
+	look_touch_id = -1
+	move_vector = Vector2.ZERO
+	if minimap != null:
+		minimap.visible = true
+	if joystick_base != null:
+		joystick_base.visible = false
+	if joystick_knob != null:
+		joystick_knob.visible = false
 	_build_operation_world()
 	_build_player()
+	camera.fov = 76.0
 	kills = 0
 	player_health = max_health
+	active_kit = clampi(active_kit, 0, ARCADE_KITS.size() - 1)
+	if not owned_kits.has(active_kit):
+		active_kit = 0
 	ammo_in_mag = int(ARCADE_KITS[active_kit]["mag"])
 	reserve_ammo = ammo_in_mag * 4
 	round_finished = false
