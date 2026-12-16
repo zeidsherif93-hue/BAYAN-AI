@@ -1,292 +1,329 @@
-package com.crashops.game
+package com.bayanai.app
 
 import android.os.Bundle
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import android.content.Intent
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import kotlinx.coroutines.delay
-import kotlin.math.hypot
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalContext
 
-private val Night = Color(0xFF090D12)
-private val Panel = Color(0xFF151E28)
-private val Gold = Color(0xFFFFC857)
-private val Mint = Color(0xFF55D6BE)
-private val White = Color(0xFFF4F6F8)
-
-private data class Bot(val x: Float, val y: Float, val hp: Int = 2)
-
-private fun createWave(wave: Int): List<Bot> {
-    val count = 3 + (wave - 1).coerceAtMost(4)
-    val toughness = 2 + (wave - 1) / 3
-    return List(count) { index ->
-        val x = .12f + ((index * 37 + wave * 13) % 76) / 100f
-        val y = .10f + ((index * 23 + wave * 17) % 38) / 100f
-        Bot(x, y, toughness)
-    }
-}
+private val Ink = Color(0xFF101114)
+private val Panel = Color(0xFF1B1C20)
+private val Gold = Color(0xFFD8B66A)
+private val Ivory = Color(0xFFF3EBDD)
+private val Muted = Color(0xFFAAA49A)
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContent { CrashOpsApp() }
+        val store = AnalysisStore(applicationContext)
+        setContent { BayanApp(store) }
     }
 }
 
 @Composable
-private fun CrashOpsApp() {
+private fun BayanApp(store: AnalysisStore) {
+    var input by remember { mutableStateOf("") }
+    var result by remember { mutableStateOf<AnalysisResult?>(null) }
+    var page by remember { mutableStateOf("التحليل") }
+    var selectedWord by remember { mutableStateOf<WordAnalysis?>(null) }
+    var history by remember { mutableStateOf(store.history()) }
+    var favorites by remember { mutableStateOf(store.favorites()) }
+    var message by remember { mutableStateOf<String?>(null) }
     val context = LocalContext.current
-    var inGame by remember { mutableStateOf(false) }
-    var playerX by remember { mutableFloatStateOf(.5f) }
-    var playerY by remember { mutableFloatStateOf(.78f) }
-    var health by remember { mutableIntStateOf(100) }
-    var ammo by remember { mutableIntStateOf(24) }
-    var score by remember { mutableIntStateOf(0) }
-    var wave by remember { mutableIntStateOf(1) }
-    var bots by remember { mutableStateOf(createWave(1)) }
-    var message by remember { mutableStateOf("المس الأهداف داخل ساحة التدريب") }
-
-    fun resetGame() {
-        playerX = .5f
-        playerY = .78f
-        health = 100
-        ammo = 24
-        score = 0
-        wave = 1
-        bots = createWave(1)
-        message = "ابدأ التحرك واستهدف الأهداف"
-        inGame = true
+    val exportLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/json")
+    ) { uri: Uri? ->
+        if (uri != null) {
+            val saved = runCatching {
+                context.contentResolver.openOutputStream(uri)?.bufferedWriter()?.use { it.write(store.exportBackup()) }
+                    ?: error("تعذر فتح ملف النسخة الاحتياطية")
+            }.isSuccess
+            message = if (saved) "تم تصدير النسخة الاحتياطية" else "تعذر حفظ النسخة الاحتياطية"
+        }
     }
-
-    LaunchedEffect(inGame) {
-        var damageClock = 0
-        while (inGame && health > 0) {
-            delay(120)
-            if (bots.isEmpty()) {
-                wave += 1
-                bots = createWave(wave)
-                message = "بدأت الجولة $wave"
-            } else {
-                var damage = 0
-                bots = bots.map { bot ->
-                    val dx = playerX - bot.x
-                    val dy = playerY - bot.y
-                    val distance = hypot(dx, dy).coerceAtLeast(.001f)
-                    if (distance < .105f) {
-                        damage += 1
-                        bot
-                    } else {
-                        Bot(
-                            (bot.x + dx / distance * .004f).coerceIn(.06f, .94f),
-                            (bot.y + dy / distance * .004f).coerceIn(.08f, .90f),
-                            bot.hp
-                        )
-                    }
-                }
-                if (damage > 0) {
-                    damageClock += 1
-                    if (damageClock >= 8) {
-                        health = (health - damage).coerceAtLeast(0)
-                        damageClock = 0
-                    }
-                } else {
-                    damageClock = 0
-                }
+    val importLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri: Uri? ->
+        if (uri != null) {
+            val imported = runCatching {
+                context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+                    ?: error("تعذر قراءة الملف")
+            }.getOrNull()?.let { store.importBackup(it) } ?: false
+            if (imported) {
+                history = store.history()
+                favorites = store.favorites()
             }
-            if (health <= 0) message = "انتهت الجولة — حاول مرة أخرى"
+            message = if (imported) "تم استيراد النسخة الاحتياطية" else "الملف غير صالح أو غير مدعوم"
         }
     }
 
-    MaterialTheme(colorScheme = darkColorScheme(primary = Gold, background = Night, surface = Panel, onSurface = White)) {
-        Surface(Modifier.fillMaxSize(), color = Night) {
-            if (!inGame) {
-                Column(
-                    Modifier.fillMaxSize().padding(24.dp),
-                    verticalArrangement = Arrangement.Center,
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    Text("CRASH OPS", color = Gold, fontSize = 36.sp, fontWeight = FontWeight.Black)
-                    Text("TACTICAL TRAINING", color = Mint, fontSize = 12.sp, letterSpacing = 3.sp)
-                    Spacer(Modifier.height(36.dp))
-                    Text("ساحة التدريب", color = White, fontSize = 25.sp, fontWeight = FontWeight.Bold)
-                    Spacer(Modifier.height(10.dp))
-                    Text(
-                        "تدريب أوفلاين بموجات متدرجة وأهداف متحركة",
-                        color = Color.LightGray,
-                        fontSize = 14.sp
-                    )
-                    Spacer(Modifier.height(28.dp))
-                    Button(
-                        onClick = { context.startActivity(Intent(context, GodotGameActivity::class.java)) },
-                        modifier = Modifier.fillMaxWidth().height(56.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Night),
-                        shape = RoundedCornerShape(16.dp)
-                    ) {
-                        Text("ابدأ ساحة 3D", fontSize = 17.sp, fontWeight = FontWeight.Bold)
+    fun analyze(text: String) {
+        input = text
+        result = ArabicAnalyzer.analyze(text)
+        selectedWord = null
+        if (text.isNotBlank()) {
+            store.addHistory(text)
+            history = store.history()
+        }
+        page = "التحليل"
+    }
+
+    MaterialTheme(colorScheme = darkColorScheme(primary = Gold, background = Ink, surface = Panel, onSurface = Ivory)) {
+        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+            Scaffold(containerColor = Ink, bottomBar = {
+                NavigationBar(containerColor = Panel) {
+                    listOf("التحليل", "السجل", "المفضلة", "ساحة اللعب", "الإعدادات").forEach { item ->
+                        NavigationBarItem(
+                            selected = page == item,
+                            onClick = { page = item; message = null },
+                            icon = { Icon(when(item) {
+                                "السجل" -> Icons.Default.History
+                                "المفضلة" -> Icons.Default.Bookmark
+                                "الإعدادات" -> Icons.Default.Settings
+                                "ساحة اللعب" -> Icons.Default.SportsEsports
+                                else -> Icons.Default.AutoAwesome
+                            }, contentDescription = item) },
+                            label = { Text(item) },
+                            colors = NavigationBarItemDefaults.colors(selectedIconColor = Gold, selectedTextColor = Gold, indicatorColor = Gold.copy(alpha = .15f), unselectedIconColor = Muted, unselectedTextColor = Muted)
+                        )
                     }
-                    OutlinedButton(
-                        onClick = { resetGame() },
-                        modifier = Modifier.fillMaxWidth().height(52.dp),
-                        shape = RoundedCornerShape(16.dp)
-                    ) { Text("تجربة النموذج 2D", color = Mint) }
-                    Spacer(Modifier.height(12.dp))
-                    Text("نسخة تجريبية • Offline", color = Color.Gray, fontSize = 11.sp)
                 }
-            } else {
-                Column(Modifier.fillMaxSize().padding(12.dp)) {
-                    Row(
-                        Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column {
-                            Text("CRASH OPS", color = Gold, fontWeight = FontWeight.Black, fontSize = 18.sp)
-                            Text("TRAINING ARENA", color = Mint, fontSize = 9.sp, letterSpacing = 2.sp)
-                        }
-                        Text("النقاط: $score", color = White, fontWeight = FontWeight.Bold)
-                    }
-                    Spacer(Modifier.height(10.dp))
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        StatusPill("الصحة", "$health%", Mint, Modifier.weight(1f))
-                        StatusPill("الطاقة", "$ammo / 24", Gold, Modifier.weight(1f))
-                        StatusPill("الموجة", wave.toString(), White, Modifier.weight(1f))
-                    }
-                    Spacer(Modifier.height(10.dp))
-                    Canvas(
-                        Modifier.weight(1f).fillMaxWidth()
-                            .background(Color(0xFF18242A), RoundedCornerShape(18.dp))
-                            .pointerInput(bots, ammo, health) {
-                                detectTapGestures { tap ->
-                                    if (health > 0 && ammo > 0) {
-                                        val hit = bots.indexOfFirst { bot ->
-                                            hypot(tap.x / size.width - bot.x, tap.y / size.height - bot.y) < .075f
-                                        }
-                                        if (hit >= 0) {
-                                            val target = bots[hit]
-                                            if (target.hp <= 1) {
-                                                bots = bots.filterIndexed { index, _ -> index != hit }
-                                                score += 100
-                                                message = "تم تسجيل الهدف — +100"
-                                            } else {
-                                                bots = bots.toMutableList().also {
-                                                    it[hit] = target.copy(hp = target.hp - 1)
+            }) { padding ->
+                Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(20.dp)) {
+                    Spacer(Modifier.height(18.dp))
+                    Text("بَيَان", color = Gold, fontSize = 34.sp, fontWeight = FontWeight.Bold)
+                    Text("BAYAN AI  •  رفيق اللغة العربية", color = Muted, fontSize = 12.sp)
+                    Spacer(Modifier.height(24.dp))
+                    when (page) {
+                        "التحليل" -> {
+                            Text("افهم النص من جذوره", color = Ivory, fontSize = 23.sp, fontWeight = FontWeight.SemiBold)
+                            Text("تحليل عربي محلي — دون مفتاح API مدفوع", color = Muted, fontSize = 13.sp)
+                            Spacer(Modifier.height(18.dp))
+                            OutlinedTextField(
+                                value = input, onValueChange = { input = it },
+                                modifier = Modifier.fillMaxWidth().heightIn(min = 145.dp),
+                                placeholder = { Text("اكتب جملة أو فقرة باللغة العربية…", color = Muted) },
+                                colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Gold, unfocusedBorderColor = Color(0xFF55504A), focusedTextColor = Ivory, unfocusedTextColor = Ivory, cursorColor = Gold),
+                                shape = RoundedCornerShape(18.dp)
+                            )
+                            Spacer(Modifier.height(12.dp))
+                            Button(onClick = { analyze(input) }, modifier = Modifier.fillMaxWidth().height(54.dp), colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Ink), shape = RoundedCornerShape(16.dp)) {
+                                Icon(Icons.Default.AutoAwesome, contentDescription = null)
+                                Spacer(Modifier.width(8.dp))
+                                Text("حلّل النص", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                            }
+                            result?.let { data ->
+                                Spacer(Modifier.height(20.dp))
+                                Surface(color = Panel, shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()) {
+                                    Column(Modifier.padding(16.dp)) {
+                                        Text("خلاصة التحليل", color = Gold, fontWeight = FontWeight.Bold)
+                                        Text(data.summary, color = Ivory)
+                                        Spacer(Modifier.height(10.dp))
+                                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            OutlinedButton(onClick = {
+                                                val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                                val copiedText = buildString {
+                                                    append(data.summary).append("\n")
+                                                    data.words.forEach { append(it.word).append(" — ").append(it.role).append(": ").append(it.explanation).append("\n") }
+                                                    append(data.note)
                                                 }
-                                                message = "تم تسجيل إصابة"
+                                                clipboard.setPrimaryClip(ClipData.newPlainText("BAYAN AI", copiedText))
+                                                message = "تم نسخ التحليل"
+                                            }) {
+                                                Icon(Icons.Default.ContentCopy, contentDescription = null)
+                                                Spacer(Modifier.width(6.dp))
+                                                Text("نسخ")
                                             }
-                                        } else {
-                                            message = "لم تصب الهدف — حاول مرة أخرى"
+                                            OutlinedButton(onClick = {
+                                                val shareText = buildString {
+                                                    append("تحليل BAYAN AI\n").append(data.summary).append("\n")
+                                                    data.words.forEach { append(it.word).append(" — ").append(it.role).append("\n") }
+                                                    append(data.note)
+                                                }
+                                                val sendIntent = Intent(Intent.ACTION_SEND).apply {
+                                                    type = "text/plain"
+                                                    putExtra(Intent.EXTRA_TEXT, shareText)
+                                                }
+                                                context.startActivity(Intent.createChooser(sendIntent, "مشاركة التحليل"))
+                                            }) {
+                                                Icon(Icons.Default.Share, contentDescription = null)
+                                                Spacer(Modifier.width(6.dp))
+                                                Text("مشاركة")
+                                            }
                                         }
-                                        ammo -= 1
-                                    } else if (ammo <= 0) {
-                                        message = "أعد تعبئة الطاقة"
+                                        Spacer(Modifier.height(12.dp))
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            Text("تحليل الكلمات", color = Gold, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                                            TextButton(onClick = {
+                                                val added = store.toggleFavorite(input)
+                                                favorites = store.favorites()
+                                                message = if (added) "أُضيف النص إلى المفضلة" else "أُزيل النص من المفضلة"
+                                            }) {
+                                                Icon(Icons.Default.BookmarkAdd, contentDescription = null, tint = Gold)
+                                                Text("المفضلة", color = Gold)
+                                            }
+                                        }
+                                        data.words.forEach { item ->
+                                            Row(Modifier.fillMaxWidth().padding(vertical = 4.dp).clickable { selectedWord = item }.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                                                Text(item.word, color = Gold, modifier = Modifier.weight(1f), fontWeight = FontWeight.Bold)
+                                                Text(item.role, color = Muted, fontSize = 12.sp)
+                                            }
+                                            HorizontalDivider(color = Color(0xFF34353A))
+                                        }
+                                        selectedWord?.let { item ->
+                                            Spacer(Modifier.height(10.dp))
+                                            Text("تفاصيل الكلمة: " + item.word, color = Gold, fontWeight = FontWeight.Bold)
+                                            Text(item.explanation, color = Ivory)
+                                            Text("الإعراب/الصيغة: " + item.caseOrForm, color = Muted, fontSize = 13.sp)
+                                            Text("الجذر التقريبي: " + item.root, color = Muted, fontSize = 13.sp)
+                                            Text("الوزن/البنية: " + item.pattern, color = Muted, fontSize = 13.sp)
+                                            Text("المعنى: " + item.meaning, color = Muted, fontSize = 13.sp)
+                                        }
+                                        Spacer(Modifier.height(16.dp))
+                                        DetailSection("التراكيب والإعراب الإرشادي", data.syntax)
+                                        DetailSection("الصرف والاشتقاق", data.morphology)
+                                        DetailSection("البلاغة والمحسنات", data.rhetoric)
+                                        DetailSection("معاني المفردات", data.vocabulary)
+                                        Text("الفكرة والقراءة الأدبية", color = Gold, fontWeight = FontWeight.Bold)
+                                        Text(data.literaryReading, color = Ivory, fontSize = 13.sp)
+                                        Spacer(Modifier.height(12.dp))
+                                        Text(data.note, color = Muted, fontSize = 12.sp)
+                                        message?.let { Text(it, color = Gold, fontSize = 12.sp) }
                                     }
                                 }
                             }
-                    ) {
-                        val w = size.width
-                        val h = size.height
-                        for (i in 1..9) {
-                            drawLine(Color(0xFF2C3B40), Offset(w * i / 10f, 0f), Offset(w * i / 10f, h), 1f)
                         }
-                        for (i in 1..11) {
-                            drawLine(Color(0xFF2C3B40), Offset(0f, h * i / 12f), Offset(w, h * i / 12f), 1f)
-                        }
-                        drawRoundRect(
-                            Color(0xFF34434A),
-                            topLeft = Offset(w * .12f, h * .42f),
-                            size = androidx.compose.ui.geometry.Size(w * .19f, h * .07f),
-                            cornerRadius = androidx.compose.ui.geometry.CornerRadius(12f)
-                        )
-                        drawRoundRect(
-                            Color(0xFF34434A),
-                            topLeft = Offset(w * .66f, h * .55f),
-                            size = androidx.compose.ui.geometry.Size(w * .22f, h * .065f),
-                            cornerRadius = androidx.compose.ui.geometry.CornerRadius(12f)
-                        )
-                        bots.forEach { bot ->
-                            val center = Offset(bot.x * w, bot.y * h)
-                            drawCircle(Color(0x5533D6B0), 27f, center)
-                            drawCircle(Color(0xFFE45B5B), 15f, center)
-                            drawCircle(Color.White, 4f, center)
-                        }
-                        val player = Offset(playerX * w, playerY * h)
-                        drawCircle(Color(0x55FFC857), 30f, player)
-                        drawCircle(Gold, 17f, player)
-                        drawCircle(Night, 6f, player)
-                        drawLine(White, Offset(player.x, player.y - 6f), Offset(player.x, player.y - 28f), 4f)
-                    }
-                    Spacer(Modifier.height(8.dp))
-                    Text(message, color = Gold, fontSize = 12.sp, modifier = Modifier.align(Alignment.CenterHorizontally))
-                    Spacer(Modifier.height(8.dp))
-                    Row(
-                        Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceEvenly,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            ControlButton("↑") { playerY = (playerY - .045f).coerceAtLeast(.08f) }
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                ControlButton("←") { playerX = (playerX - .045f).coerceAtLeast(.06f) }
-                                ControlButton("↓") { playerY = (playerY + .045f).coerceAtMost(.92f) }
-                                ControlButton("→") { playerX = (playerX + .045f).coerceAtMost(.94f) }
+                        "السجل", "المفضلة" -> {
+                            val items = if (page == "السجل") history else favorites
+                            Surface(color = Panel, shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
+                                Column(Modifier.padding(18.dp)) {
+                                    Text(if (page == "السجل") "آخر التحليلات" else "النصوص المفضلة", color = Gold, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                                    Spacer(Modifier.height(8.dp))
+                                    if (items.isEmpty()) {
+                                        Text(if (page == "السجل") "لم تُجرَ تحليلات بعد." else "لم تحفظ نصوصًا في المفضلة بعد.", color = Muted)
+                                    } else {
+                                        items.forEach { saved ->
+                                            Row(Modifier.fillMaxWidth().clickable { analyze(saved) }.padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                                Text(saved, color = Ivory, modifier = Modifier.weight(1f), maxLines = 2)
+                                                Icon(Icons.Default.ChevronLeft, contentDescription = "فتح", tint = Gold)
+                                            }
+                                            HorizontalDivider(color = Color(0xFF34353A))
+                                        }
+                                    }
+                                }
                             }
                         }
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Button(
-                                onClick = { ammo = 24; message = "تمت إعادة تعبئة الطاقة" },
-                                colors = ButtonDefaults.buttonColors(containerColor = Panel)
-                            ) { Text("RELOAD", color = Gold) }
-                            Button(
-                                onClick = { inGame = false },
-                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF633B3B))
-                            ) { Text("إنهاء الجولة") }
+                        "ساحة اللعب" -> {
+                            Surface(color = Panel, shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
+                                Column(Modifier.padding(20.dp)) {
+                                    Text("ساحة الاستكشاف", color = Gold, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                                    Spacer(Modifier.height(8.dp))
+                                    Text("تجربة ثلاثية الأبعاد داخل BAYAN AI. تحرّك في الساحة، واستكشف البيئة، واجمع المنارات وأنجز الأهداف.", color = Muted)
+                                    Spacer(Modifier.height(16.dp))
+                                    Button(
+                                        onClick = { context.startActivity(Intent(context, GodotGameActivity::class.java)) },
+                                        modifier = Modifier.fillMaxWidth().height(54.dp),
+                                        colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Ink),
+                                        shape = RoundedCornerShape(16.dp)
+                                    ) {
+                                        Icon(Icons.Default.SportsEsports, contentDescription = null)
+                                        Spacer(Modifier.width(8.dp))
+                                        Text("ابدأ ساحة 3D", fontWeight = FontWeight.Bold)
+                                    }
+                                    Text("اللعبة جزء من التطبيق نفسه، ولا تنشئ تطبيقًا منفصلًا.", color = Muted, fontSize = 12.sp)
+                                }
+                            }
+                        }
+                        else -> {
+                            Surface(color = Panel, shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
+                                Column(Modifier.padding(20.dp)) {
+                                    Text("الإعدادات", color = Gold, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                                    Spacer(Modifier.height(8.dp))
+                                    Text("يُحفظ السجل والمفضلة محليًا على هذا الجهاز. لا يتطلب التطبيق حسابًا أو مفتاح API.", color = Muted)
+                                    Spacer(Modifier.height(16.dp))
+                                    Text("النسخ الاحتياطي", color = Gold, fontWeight = FontWeight.Bold)
+                                    Text("احفظ سجل التحليلات والمفضلة في ملف JSON، أو استعدهما من ملف سابق.", color = Muted, fontSize = 13.sp)
+                                    Spacer(Modifier.height(10.dp))
+                                    Button(
+                                        onClick = { exportLauncher.launch("bayan-ai-backup.json") },
+                                        modifier = Modifier.fillMaxWidth(),
+                                        colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Ink)
+                                    ) { Text("تصدير نسخة احتياطية") }
+                                    OutlinedButton(
+                                        onClick = { importLauncher.launch(arrayOf("application/json", "text/*")) },
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) { Text("استعادة نسخة احتياطية") }
+                                    Spacer(Modifier.height(12.dp))
+                                    OutlinedButton(
+                                        onClick = { store.clearHistory(); history = emptyList(); message = "تم مسح السجل" },
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) { Text("مسح سجل التحليلات") }
+                                    OutlinedButton(
+                                        onClick = { store.clearFavorites(); favorites = emptyList(); message = "تم مسح المفضلة" },
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) { Text("مسح المفضلة") }
+                                    message?.let { Text(it, color = Gold, fontSize = 12.sp) }
+                                    Spacer(Modifier.height(12.dp))
+                                    Text("التحليل يعمل محليًا دون حساب أو اتصال مدفوع. النتائج الإعرابية والبلاغية إرشادية وتُظهر مواضع عدم اليقين.", color = Muted, fontSize = 12.sp)
+                                }
+                            }
                         }
                     }
-                    if (health <= 0) {
-                        Button(onClick = { resetGame() }, modifier = Modifier.fillMaxWidth()) {
-                            Text("إعادة المحاولة")
-                        }
-                    }
+                    Spacer(Modifier.height(24.dp))
                 }
             }
         }
     }
 }
 
-@Composable
-private fun StatusPill(label: String, value: String, tint: Color, modifier: Modifier = Modifier) {
-    Surface(modifier, color = Panel, shape = RoundedCornerShape(12.dp)) {
-        Column(Modifier.padding(10.dp)) {
-            Text(label, color = Color.LightGray, fontSize = 10.sp)
-            Text(value, color = tint, fontWeight = FontWeight.Bold, fontSize = 15.sp)
-        }
-    }
-}
 
 @Composable
-private fun ControlButton(label: String, onClick: () -> Unit) {
-    Button(
-        onClick = onClick,
-        modifier = Modifier.size(52.dp).padding(2.dp),
-        contentPadding = PaddingValues(0.dp),
-        colors = ButtonDefaults.buttonColors(containerColor = Panel),
-        shape = RoundedCornerShape(13.dp)
-    ) {
-        Text(label, color = Gold, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+private fun DetailSection(title: String, items: List<DetailItem>) {
+    if (items.isEmpty()) return
+    var expanded by remember(title) { mutableStateOf(false) }
+    Column(Modifier.fillMaxWidth().padding(top = 10.dp)) {
+        Surface(
+            color = Color(0xFF24252A),
+            shape = RoundedCornerShape(14.dp),
+            modifier = Modifier.fillMaxWidth().clickable { expanded = !expanded }
+        ) {
+            Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(title, color = Color(0xFFD8B66A), fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                Icon(if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                    contentDescription = if (expanded) "إخفاء" else "عرض", tint = Color(0xFFD8B66A))
+            }
+        }
+        if (expanded) {
+            items.forEach { item ->
+                Column(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 7.dp)) {
+                    Text(item.title, color = Color(0xFFD8B66A), fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                    Text(item.detail, color = Color(0xFFF3EBDD), fontSize = 13.sp)
+                }
+                HorizontalDivider(color = Color(0xFF34353A))
+            }
+        }
     }
 }
