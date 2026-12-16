@@ -1,4 +1,4 @@
-package com.crashops.game
+package com.bayanai.app
 
 import android.os.Bundle
 import android.widget.FrameLayout
@@ -9,7 +9,7 @@ import org.godotengine.godot.GodotHost
 import org.godotengine.godot.plugin.GodotPlugin
 
 /**
- * Hosts the embedded Godot scene inside the existing Crash Ops Android application.
+ * Hosts the embedded Godot scene inside the existing BAYAN AI Android application.
  * The app keeps one Godot engine instance in this Activity/process.
  */
 class GodotGameActivity : FragmentActivity(), GodotHost {
