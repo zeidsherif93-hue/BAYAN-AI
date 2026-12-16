@@ -4,10 +4,10 @@ extends Node3D
 # Combat is deliberately arcade-style; no real-world weapon handling simulation.
 
 const MAPS := {
-	"underground": {"title": "UNDERGROUND MAZE", "floor": Color(0.055, 0.075, 0.085), "wall": Color(0.12, 0.16, 0.18), "light": Color(0.42, 0.58, 0.68), "fog": Color(0.025, 0.04, 0.055)},
-	"factory": {"title": "ABANDONED FACTORY", "floor": Color(0.12, 0.105, 0.085), "wall": Color(0.24, 0.19, 0.13), "light": Color(0.92, 0.58, 0.25), "fog": Color(0.07, 0.045, 0.025)},
-	"desert": {"title": "DESERT OUTPOST", "floor": Color(0.42, 0.31, 0.18), "wall": Color(0.32, 0.25, 0.16), "light": Color(1.0, 0.76, 0.42), "fog": Color(0.18, 0.12, 0.055)},
-	"ice": {"title": "FROZEN BASE", "floor": Color(0.36, 0.48, 0.56), "wall": Color(0.22, 0.34, 0.43), "light": Color(0.58, 0.82, 1.0), "fog": Color(0.08, 0.14, 0.2)}
+	"underground": {"title": "متاهة الأنفاق", "floor": Color(0.055, 0.075, 0.085), "wall": Color(0.12, 0.16, 0.18), "light": Color(0.42, 0.58, 0.68), "fog": Color(0.025, 0.04, 0.055)},
+	"factory": {"title": "المصنع المهجور", "floor": Color(0.12, 0.105, 0.085), "wall": Color(0.24, 0.19, 0.13), "light": Color(0.92, 0.58, 0.25), "fog": Color(0.07, 0.045, 0.025)},
+	"desert": {"title": "موقع الصحراء", "floor": Color(0.42, 0.31, 0.18), "wall": Color(0.32, 0.25, 0.16), "light": Color(1.0, 0.76, 0.42), "fog": Color(0.18, 0.12, 0.055)},
+	"ice": {"title": "القاعدة الجليدية", "floor": Color(0.36, 0.48, 0.56), "wall": Color(0.22, 0.34, 0.43), "light": Color(0.58, 0.82, 1.0), "fog": Color(0.08, 0.14, 0.2)}
 }
 
 # Fictional arcade weapon profiles: values are game balance, not real-world specifications.
@@ -32,6 +32,7 @@ const WORLD_HALF := 34.0
 
 var player: CharacterBody3D
 var camera: Camera3D
+var camera_pivot: Node3D
 var hud_layer: CanvasLayer
 var menu_panel: PanelContainer
 var menu_backdrop: ColorRect
@@ -134,8 +135,7 @@ func _physics_process(delta: float) -> void:
 	else:
 		player.velocity.y -= 19.0 * delta
 	player.move_and_slide()
-	if direction.length() > 0.08:
-		player.rotation.y = lerp_angle(player.rotation.y, atan2(-direction.x, -direction.z), 0.16)
+	# Camera yaw is independent of movement to prevent circular camera drift.
 
 func _unhandled_input(event: InputEvent) -> void:
 	if not game_started:
@@ -191,8 +191,8 @@ func _unhandled_input(event: InputEvent) -> void:
 func _rotate_camera(relative: Vector2) -> void:
 	yaw -= relative.x * 0.0032
 	pitch = clampf(pitch - relative.y * 0.0028, -0.72, 0.55)
-	if player != null:
-		player.rotation.y = yaw
+	if camera_pivot != null:
+		camera_pivot.rotation.y = yaw
 	if camera != null:
 		camera.rotation.x = pitch
 
@@ -255,15 +255,15 @@ func _build_ui() -> void:
 	joystick_knob.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(joystick_knob)
 
-	_add_touch_button(root, "FIRE", Vector2(-122, -142), Vector2(100, 100), func(): _fire(), Color(0.8, 0.19, 0.12))
-	_add_touch_button(root, "RELOAD", Vector2(-240, -100), Vector2(96, 60), func(): _start_reload(), Color(0.88, 0.62, 0.2))
-	_add_touch_button(root, "RUN", Vector2(-350, -100), Vector2(88, 60), func(): is_sprinting = not is_sprinting, Color(0.22, 0.48, 0.65))
-	_add_touch_button(root, "JUMP", Vector2(-455, -100), Vector2(88, 60), func(): _jump(), Color(0.2, 0.58, 0.48))
-	_add_touch_button(root, "SWAP", Vector2(-240, -174), Vector2(96, 54), func(): _equip_kit(posmod(active_kit + 1, ARCADE_KITS.size())), Color(0.34, 0.4, 0.58))
-	_add_touch_button(root, "CROUCH", Vector2(-350, -174), Vector2(88, 54), func(): is_crouching = not is_crouching, Color(0.35, 0.43, 0.52))
-	_add_touch_button(root, "SCOPE", Vector2(-455, -174), Vector2(88, 54), func(): _toggle_scope(), Color(0.18, 0.48, 0.62))
-	_add_touch_button(root, "MAP", Vector2(-565, -100), Vector2(88, 60), func(): _toggle_minimap(), Color(0.28, 0.42, 0.35))
-	_add_touch_button(root, "PAUSE", Vector2(-565, -174), Vector2(88, 54), func(): _pause_game(), Color(0.42, 0.34, 0.28))
+	_add_touch_button(root, "إطلاق", Vector2(-122, -142), Vector2(100, 100), func(): _fire(), Color(0.8, 0.19, 0.12))
+	_add_touch_button(root, "تلقيم", Vector2(-240, -100), Vector2(96, 60), func(): _start_reload(), Color(0.88, 0.62, 0.2))
+	_add_touch_button(root, "جري", Vector2(-350, -100), Vector2(88, 60), func(): is_sprinting = not is_sprinting, Color(0.22, 0.48, 0.65))
+	_add_touch_button(root, "قفز", Vector2(-455, -100), Vector2(88, 60), func(): _jump(), Color(0.2, 0.58, 0.48))
+	_add_touch_button(root, "تبديل", Vector2(-240, -174), Vector2(96, 54), func(): _equip_kit(posmod(active_kit + 1, ARCADE_KITS.size())), Color(0.34, 0.4, 0.58))
+	_add_touch_button(root, "انحناء", Vector2(-350, -174), Vector2(88, 54), func(): is_crouching = not is_crouching, Color(0.35, 0.43, 0.52))
+	_add_touch_button(root, "منظار", Vector2(-455, -174), Vector2(88, 54), func(): _toggle_scope(), Color(0.18, 0.48, 0.62))
+	_add_touch_button(root, "خريطة", Vector2(-565, -100), Vector2(88, 60), func(): _toggle_minimap(), Color(0.28, 0.42, 0.35))
+	_add_touch_button(root, "إيقاف", Vector2(-565, -174), Vector2(88, 54), func(): _pause_game(), Color(0.42, 0.34, 0.28))
 
 	damage_flash = ColorRect.new()
 	damage_flash.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -386,23 +386,23 @@ func _show_main_menu() -> void:
 	var row_one := HBoxContainer.new()
 	row_one.add_theme_constant_override("separation", 12)
 	actions.add_child(row_one)
-	_add_menu_button(row_one, "START OPERATION", func(): _show_map_select())
-	_add_menu_button(row_one, "OPERATIONS / MAPS", func(): _show_map_select())
+	_add_menu_button(row_one, "ابدأ المهمة", func(): _show_map_select())
+	_add_menu_button(row_one, "العمليات والخرائط", func(): _show_map_select())
 	var row_two := HBoxContainer.new()
 	row_two.add_theme_constant_override("separation", 12)
 	actions.add_child(row_two)
-	_add_menu_button(row_two, "OPERATOR / OUTFITS", func(): _show_operator())
-	_add_menu_button(row_two, "ARMORY / WEAPONS", func(): _show_armory())
+	_add_menu_button(row_two, "الجندي والملابس", func(): _show_operator())
+	_add_menu_button(row_two, "مخزن الأسلحة", func(): _show_armory())
 	var row_three := HBoxContainer.new()
 	row_three.add_theme_constant_override("separation", 12)
 	actions.add_child(row_three)
-	_add_menu_button(row_three, "STORE / UNLOCKS", func(): _show_store())
-	_add_menu_button(row_three, "SETTINGS / CONTROLS", func(): _show_controls())
+	_add_menu_button(row_three, "المتجر والتطوير", func(): _show_store())
+	_add_menu_button(row_three, "الإعدادات والتحكم", func(): _show_controls())
 	var row_four := HBoxContainer.new()
 	row_four.add_theme_constant_override("separation", 12)
 	actions.add_child(row_four)
-	_add_menu_button(row_four, "LOCAL FRIENDS — COMING LATER", func(): _show_notice("اللعب المحلي مع الأصدقاء ضمن مرحلة لاحقة من التطوير."))
-	_add_menu_button(row_four, "EXIT", func(): get_tree().quit())
+	_add_menu_button(row_four, "اللعب مع الأصدقاء — قريباً", func(): _show_notice("اللعب المحلي مع الأصدقاء ضمن مرحلة لاحقة من التطوير."))
+	_add_menu_button(row_four, "خروج", func(): get_tree().quit())
 
 func _show_map_select() -> void:
 	_clear_menu()
@@ -417,7 +417,7 @@ func _show_map_select() -> void:
 	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(column)
 	var title := Label.new()
-	title.text = "SELECT OPERATION"
+	title.text = "اختر المهمة"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.add_theme_font_size_override("font_size", 28)
 	title.add_theme_color_override("font_color", Color(1.0, 0.72, 0.24))
@@ -429,7 +429,7 @@ func _show_map_select() -> void:
 	column.add_child(goal_row)
 	for goal in [30, 45, 60]:
 		_add_menu_button(goal_row, str(goal) + " TARGET", func(): selected_goal = goal)
-	_add_menu_button(column, "BACK TO MAIN MENU", func(): _show_main_menu())
+	_add_menu_button(column, "العودة للرئيسية", func(): _show_main_menu())
 
 func _show_operator() -> void:
 	_clear_menu()
@@ -444,13 +444,13 @@ func _show_operator() -> void:
 	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(column)
 	var title := Label.new()
-	title.text = "OPERATOR CUSTOMIZATION"
+	title.text = "تخصيص الجندي"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.add_theme_font_size_override("font_size", 24)
 	title.add_theme_color_override("font_color", Color(1.0, 0.72, 0.24))
 	column.add_child(title)
 	var preview_label := Label.new()
-	preview_label.text = "ACTIVE OPERATOR PREVIEW"
+	preview_label.text = "معاينة الجندي الحالي"
 	preview_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	preview_label.add_theme_color_override("font_color", Color(0.72, 0.82, 0.88))
 	column.add_child(preview_label)
@@ -512,12 +512,12 @@ func _show_operator() -> void:
 	preview_head.material_override = preview_head_material
 	preview_world.add_child(preview_head)
 	var balance := Label.new()
-	balance.text = "CREDITS: %d   •   SELECTED: %s" % [coins, selected_skin]
+	balance.text = "الرصيد: %d   •   المختار: %s" % [coins, selected_skin]
 	column.add_child(balance)
 	for skin in ["STANDARD", "DESERT SCOUT", "ARCTIC UNIT", "NIGHT OPS", "ELITE GUARD"]:
 		var price: int = 0 if skin == "STANDARD" else 120 + (["DESERT SCOUT", "ARCTIC UNIT", "NIGHT OPS", "ELITE GUARD"].find(skin) * 80)
 		var owned := owned_skins.has(skin)
-		var caption: String = ("EQUIPPED  " if selected_skin == skin else ("SELECT  " if owned else "UNLOCK %d  " % price)) + skin
+		var caption: String = ("مُجهز  " if selected_skin == skin else ("اختيار  " if owned else "فتح %d  " % price)) + skin
 		_add_menu_button(column, caption, func():
 			if owned_skins.has(skin):
 				selected_skin = skin
@@ -532,9 +532,9 @@ func _show_operator() -> void:
 				_apply_selected_skin()
 				_show_operator()
 			else:
-				_show_notice("NOT ENOUGH CREDITS — COMPLETE OPERATIONS TO EARN MORE.")
+				_show_notice("الرصيد غير كافٍ — أكمل المهام لجمع المزيد.")
 		)
-	_add_menu_button(column, "BACK TO MAIN MENU", func(): _show_main_menu())
+	_add_menu_button(column, "العودة للرئيسية", func(): _show_main_menu())
 
 func _show_store() -> void:
 	_clear_menu()
@@ -549,13 +549,13 @@ func _show_store() -> void:
 	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(column)
 	var title := Label.new()
-	title.text = "FIELD STORE"
+	title.text = "المتجر الميداني"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.add_theme_font_size_override("font_size", 26)
 	title.add_theme_color_override("font_color", Color(1.0, 0.72, 0.24))
 	column.add_child(title)
 	var balance := Label.new()
-	balance.text = "AVAILABLE CREDITS: %d" % coins
+	balance.text = "الرصيد المتاح: %d" % coins
 	column.add_child(balance)
 	for i in range(ARCADE_KITS.size()):
 		if owned_kits.has(i):
@@ -569,10 +569,10 @@ func _show_store() -> void:
 				_save_progress()
 				_show_store()
 			else:
-				_show_notice("NOT ENOUGH CREDITS — COMPLETE OPERATIONS TO EARN MORE.")
+				_show_notice("الرصيد غير كافٍ — أكمل المهام لجمع المزيد.")
 		)
-	_add_menu_button(column, "OPERATOR OUTFITS", func(): _show_operator())
-	_add_menu_button(column, "BACK TO MAIN MENU", func(): _show_main_menu())
+	_add_menu_button(column, "ملابس الجندي", func(): _show_operator())
+	_add_menu_button(column, "العودة للرئيسية", func(): _show_main_menu())
 
 func _show_armory() -> void:
 	_clear_menu()
@@ -587,7 +587,7 @@ func _show_armory() -> void:
 	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(column)
 	var title := Label.new()
-	title.text = "ARCADE ARMORY"
+	title.text = "مخزن الأسلحة"
 	title.add_theme_font_size_override("font_size", 25)
 	title.add_theme_color_override("font_color", Color(1.0, 0.72, 0.24))
 	column.add_child(title)
@@ -597,8 +597,8 @@ func _show_armory() -> void:
 			_equip_kit(i)
 			_show_notice("EQUIPPED: %s" % kit["name"])
 		)
-	_add_menu_button(column, "VISIT FIELD STORE", func(): _show_store())
-	_add_menu_button(column, "BACK TO MAIN MENU", func(): _show_main_menu())
+	_add_menu_button(column, "زيارة المتجر", func(): _show_store())
+	_add_menu_button(column, "العودة للرئيسية", func(): _show_main_menu())
 
 func _show_controls() -> void:
 	_show_notice("PC: WASD move • Mouse aim • Click fire • Shift run • Space jump • Ctrl crouch • R reload • 1-4 swap • Q previous • C scope • Tab map • Esc pause.\nPHONE LANDSCAPE: left joystick move • drag right side to aim • FIRE • RELOAD • RUN • JUMP • SWAP • CROUCH • SCOPE • MAP • PAUSE.")
@@ -619,7 +619,7 @@ func _show_notice(message: String) -> void:
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	label.custom_minimum_size = Vector2(420, 120)
 	column.add_child(label)
-	_add_menu_button(column, "BACK TO MENU", func(): _show_main_menu())
+	_add_menu_button(column, "العودة للقائمة", func(): _show_main_menu())
 
 func _new_menu_panel() -> PanelContainer:
 	if menu_backdrop != null:
@@ -664,7 +664,7 @@ func _clear_menu() -> void:
 
 func _start_operation(map_key: String) -> void:
 	if not MAPS.has(map_key):
-		_show_notice("OPERATION NOT AVAILABLE.")
+		_show_notice("هذه المهمة غير متاحة.")
 		return
 	selected_map = map_key
 	if menu_backdrop != null:
@@ -842,12 +842,16 @@ func _build_player() -> void:
 	_add_player_part(player, SphereMesh.new(), Vector3(0, 0.78, 0), Color(0.12, 0.15, 0.16), Vector3(0.42, 0.42, 0.42))
 	_apply_selected_skin()
 	_add_player_part(player, BoxMesh.new(), Vector3(0, 0.15, 0.3), Color(0.19, 0.22, 0.2), Vector3(0.55, 0.6, 0.2))
+	camera_pivot = Node3D.new()
+	camera_pivot.name = "CameraPivot"
+	camera_pivot.position = Vector3(0, 1.35, 0)
+	player.add_child(camera_pivot)
 	camera = Camera3D.new()
-	camera.position = Vector3(0, 2.7, 5.4)
-	camera.rotation.x = -0.2
+	camera.position = Vector3(0, 1.35, 5.4)
+	camera.rotation.x = -0.12
 	camera.current = true
 	camera.fov = 76.0
-	player.add_child(camera)
+	camera_pivot.add_child(camera)
 
 func _add_player_part(parent: Node3D, mesh_resource: Mesh, at: Vector3, tint: Color, scale_value: Vector3) -> void:
 	var part := MeshInstance3D.new()
@@ -1027,7 +1031,7 @@ func _take_player_damage(amount: float) -> void:
 	if player_health <= 0.0:
 		respawn_timer = 3.0
 		if status_label != null:
-			status_label.text = "OPERATOR DOWN — RESPAWNING"
+			status_label.text = "تم إسقاط الجندي — إعادة الظهور"
 	_update_hud()
 
 func _respawn_player() -> void:
@@ -1090,17 +1094,17 @@ func _finish_round() -> void:
 	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(column)
 	var title := Label.new()
-	title.text = "OPERATION COMPLETE"
+	title.text = "اكتملت المهمة"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.add_theme_font_size_override("font_size", 30)
 	title.add_theme_color_override("font_color", Color(1.0, 0.72, 0.24))
 	column.add_child(title)
 	var summary := Label.new()
-	summary.text = "Eliminations: %d / %d\nCoins earned: %d\nOperation: %s" % [kills, selected_goal, coins, MAPS[selected_map]["title"]]
+	summary.text = "الإقصاءات: %d / %d\nالعملات المكتسبة: %d\nالمهمة: %s" % [kills, selected_goal, coins, MAPS[selected_map]["title"]]
 	summary.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	column.add_child(summary)
-	_add_menu_button(column, "PLAY AGAIN", func(): _show_map_select())
-	_add_menu_button(column, "MAIN MENU", func(): _show_main_menu())
+	_add_menu_button(column, "العب مرة أخرى", func(): _show_map_select())
+	_add_menu_button(column, "القائمة الرئيسية", func(): _show_main_menu())
 
 func _pause_game() -> void:
 	if not game_started:
@@ -1117,12 +1121,12 @@ func _pause_game() -> void:
 	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(column)
 	var title := Label.new()
-	title.text = "PAUSED"
+	title.text = "اللعبة متوقفة"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.add_theme_font_size_override("font_size", 30)
 	column.add_child(title)
-	_add_menu_button(column, "RESUME", func(): _resume_game())
-	_add_menu_button(column, "MAIN MENU", func(): _show_main_menu())
+	_add_menu_button(column, "استكمال اللعب", func(): _resume_game())
+	_add_menu_button(column, "القائمة الرئيسية", func(): _show_main_menu())
 
 func _resume_game() -> void:
 	_clear_menu()
@@ -1134,9 +1138,9 @@ func _update_hud() -> void:
 	if status_label == null or not game_started:
 		return
 	var kit: Dictionary = ARCADE_KITS[active_kit]
-	status_label.text = "%s   •   COINS %05d" % [MAPS[selected_map]["title"], coins]
-	objective_label.text = "ELIMINATIONS  %02d / %02d     •     HOSTILES %02d" % [kills, selected_goal, enemies.size()]
-	ammo_label.text = "%s     AMMO %02d / %02d%s" % [kit["name"], ammo_in_mag, reserve_ammo, "   RELOADING" if is_reloading else ""]
+	status_label.text = "%s   •   العملات %05d" % [MAPS[selected_map]["title"], coins]
+	objective_label.text = "الإقصاءات  %02d / %02d     •     الخصوم %02d" % [kills, selected_goal, enemies.size()]
+	ammo_label.text = "%s     الذخيرة %02d / %02d%s" % [kit["name"], ammo_in_mag, reserve_ammo, "   جارٍ التلقيم" if is_reloading else ""]
 	health_bar.value = player_health
 	health_bar.modulate = Color(0.25, 0.9, 0.35) if player_health > 60.0 else (Color(1.0, 0.72, 0.18) if player_health > 30.0 else Color(0.95, 0.18, 0.12))
 
