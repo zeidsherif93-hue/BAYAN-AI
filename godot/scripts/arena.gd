@@ -82,6 +82,7 @@ var ui_font_color := Color(0.91, 0.94, 0.96)
 
 func _ready() -> void:
 	rng.randomize()
+	_load_progress()
 	_build_ui()
 	_show_main_menu()
 
@@ -269,6 +270,42 @@ func _build_ui() -> void:
 	damage_flash.color = Color(0.8, 0.02, 0.02, 0.0)
 	damage_flash.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(damage_flash)
+
+func _load_progress() -> void:
+	var save_data := ConfigFile.new()
+	var error := save_data.load("user://crash_ops_save.cfg")
+	if error != OK:
+		return
+	coins = maxi(0, int(save_data.get_value("progress", "coins", 0)))
+	var saved_kits: Array = save_data.get_value("progress", "owned_kits", [0, 2, 4])
+	owned_kits.clear()
+	for value in saved_kits:
+		var kit_index := int(value)
+		if kit_index >= 0 and kit_index < ARCADE_KITS.size() and not owned_kits.has(kit_index):
+			owned_kits.append(kit_index)
+	if not owned_kits.has(0):
+		owned_kits.append(0)
+	var saved_skins: Array = save_data.get_value("progress", "owned_skins", ["STANDARD"])
+	owned_skins.clear()
+	for value in saved_skins:
+		var skin_name := str(value)
+		if skin_name in ["STANDARD", "DESERT SCOUT", "ARCTIC UNIT", "NIGHT OPS", "ELITE GUARD"] and not owned_skins.has(skin_name):
+			owned_skins.append(skin_name)
+	if not owned_skins.has("STANDARD"):
+		owned_skins.append("STANDARD")
+	selected_skin = str(save_data.get_value("progress", "selected_skin", "STANDARD"))
+	if not owned_skins.has(selected_skin):
+		selected_skin = "STANDARD"
+
+func _save_progress() -> void:
+	var save_data := ConfigFile.new()
+	save_data.set_value("progress", "coins", coins)
+	save_data.set_value("progress", "owned_kits", owned_kits)
+	save_data.set_value("progress", "owned_skins", owned_skins)
+	save_data.set_value("progress", "selected_skin", selected_skin)
+	var error := save_data.save("user://crash_ops_save.cfg")
+	if error != OK:
+		push_warning("Crash Ops progress could not be saved: %s" % error_string(error))
 
 func _make_label(parent: Control, at: Vector2, dimensions: Vector2, font_size: int, tint: Color) -> Label:
 	var label := Label.new()
@@ -489,6 +526,7 @@ func _show_operator() -> void:
 			elif coins >= price:
 				coins -= price
 				owned_skins.append(skin)
+				_save_progress()
 				selected_skin = skin
 				_apply_selected_skin()
 				_show_operator()
@@ -527,6 +565,7 @@ func _show_store() -> void:
 			if coins >= price:
 				coins -= price
 				owned_kits.append(i)
+				_save_progress()
 				_show_store()
 			else:
 				_show_notice("NOT ENOUGH CREDITS — COMPLETE OPERATIONS TO EARN MORE.")
@@ -589,10 +628,10 @@ func _new_menu_panel() -> PanelContainer:
 	panel.anchor_right = 0.5
 	panel.anchor_top = 0.5
 	panel.anchor_bottom = 0.5
-	panel.offset_left = -450
-	panel.offset_right = 450
-	panel.offset_top = -310
-	panel.offset_bottom = 310
+	panel.offset_left = -600
+	panel.offset_right = 600
+	panel.offset_top = -320
+	panel.offset_bottom = 320
 	var style := StyleBoxFlat.new()
 	style.bg_color = Color(0.018, 0.03, 0.045, 0.96)
 	style.border_color = Color(0.92, 0.58, 0.16)
@@ -917,6 +956,7 @@ func _damage_enemy(enemy: CharacterBody3D, amount: float) -> void:
 		enemy.queue_free()
 		kills += 1
 		coins += 15
+		_save_progress()
 		if kills >= selected_goal:
 			_finish_round()
 	_update_hud()
