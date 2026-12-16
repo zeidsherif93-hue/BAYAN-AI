@@ -463,6 +463,41 @@ func _build_operation_world() -> void:
 		_add_box(pos, size, tint, true)
 		obstacles.append(pos)
 	_add_map_landmarks(data)
+	_add_map_layout()
+
+func _add_map_layout() -> void:
+	# Distinct blockout geometry for each operation; art and final navigation polish follow later.
+	match selected_map:
+		"underground":
+			for row in range(4):
+				var z := -21.0 + float(row) * 13.0
+				for col in range(3):
+					var x := -18.0 + float(col) * 18.0
+					if not (row % 2 == 0 and col == 1):
+						_add_box(Vector3(x, 1.8, z), Vector3(8.0, 3.6, 1.0), Color(0.10, 0.14, 0.16), true)
+			_add_box(Vector3(-26, 1.1, 0), Vector3(1.0, 2.2, 16.0), Color(0.13, 0.18, 0.2), true)
+			_add_box(Vector3(26, 1.1, 0), Vector3(1.0, 2.2, 16.0), Color(0.13, 0.18, 0.2), true)
+		"factory":
+			for lane in range(3):
+				var z := -18.0 + float(lane) * 18.0
+				_add_box(Vector3(0, 0.65, z), Vector3(42.0, 0.45, 3.0), Color(0.28, 0.22, 0.14), true)
+				for crate_index in range(5):
+					var x := -24.0 + float(crate_index) * 12.0
+					_add_box(Vector3(x, 1.45, z + 3.0), Vector3(2.8, 2.9, 2.8), Color(0.25, 0.19, 0.12), true)
+			_add_box(Vector3(0, 4.0, -29.0), Vector3(38.0, 0.6, 2.0), Color(0.31, 0.24, 0.15), true)
+		"desert":
+			_add_box(Vector3(-22, 1.8, -18), Vector3(12, 3.6, 10), Color(0.38, 0.29, 0.18), true)
+			_add_box(Vector3(23, 1.8, 17), Vector3(14, 3.6, 12), Color(0.36, 0.27, 0.16), true)
+			_add_box(Vector3(0, 1.1, -28), Vector3(20, 2.2, 5), Color(0.4, 0.31, 0.2), true)
+			for tower_x in [-28.0, 28.0]:
+				_add_box(Vector3(tower_x, 3.2, 0), Vector3(3.0, 6.4, 3.0), Color(0.3, 0.24, 0.16), true)
+		"ice":
+			for i in range(9):
+				var x := -25.0 + float(i) * 6.2
+				var z := -18.0 if i % 2 == 0 else 18.0
+				_add_box(Vector3(x, 2.4, z), Vector3(3.0, 4.8, 5.0), Color(0.28, 0.42, 0.52), true)
+			_add_box(Vector3(-20, 1.4, 0), Vector3(7, 2.8, 20), Color(0.22, 0.35, 0.44), true)
+			_add_box(Vector3(20, 1.4, 0), Vector3(7, 2.8, 20), Color(0.22, 0.35, 0.44), true)
 
 func _add_map_landmarks(data: Dictionary) -> void:
 	for i in range(8):
