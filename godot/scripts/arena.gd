@@ -33,6 +33,12 @@ const WORLD_HALF := 34.0
 var player: CharacterBody3D
 var camera: Camera3D
 var camera_pivot: Node3D
+var player_visual: Node3D
+var player_left_leg: MeshInstance3D
+var player_right_leg: MeshInstance3D
+var player_left_arm: MeshInstance3D
+var player_right_arm: MeshInstance3D
+var animation_clock := 0.0
 var hud_layer: CanvasLayer
 var menu_panel: PanelContainer
 var menu_backdrop: ColorRect
@@ -84,6 +90,12 @@ var ui_font_color := Color(0.91, 0.94, 0.96)
 func _ready() -> void:
 	rng.randomize()
 	_load_progress()
+	# All content is free: unlock every fictional kit and outfit without purchases.
+	owned_kits.clear()
+	for kit_index in range(ARCADE_KITS.size()):
+		owned_kits.append(kit_index)
+	owned_skins = ["STANDARD", "DESERT SCOUT", "ARCTIC UNIT", "NIGHT OPS", "ELITE GUARD"]
+	_save_progress()
 	_build_ui()
 	_show_main_menu()
 
@@ -98,6 +110,7 @@ func _process(delta: float) -> void:
 		if respawn_timer <= 0.0 and game_started and not round_finished:
 			_respawn_player()
 	if game_started and not round_finished:
+		_update_player_animation(delta)
 		enemy_spawn_clock += delta
 		if enemies.size() < MAX_ACTIVE_ENEMIES and kills < selected_goal and enemy_spawn_clock > 1.7:
 			enemy_spawn_clock = 0.0
@@ -844,11 +857,18 @@ func _build_player() -> void:
 	capsule.height = 1.8
 	collision.shape = capsule
 	player.add_child(collision)
-	# Stylized tactical silhouette built from simple shapes.
-	_add_player_part(player, CapsuleMesh.new(), Vector3(0, 0, 0), Color(0.12, 0.19, 0.18), Vector3(0.72, 1.0, 0.48))
-	_add_player_part(player, SphereMesh.new(), Vector3(0, 0.78, 0), Color(0.12, 0.15, 0.16), Vector3(0.42, 0.42, 0.42))
+	# Lightweight articulated operator rig with independently animated limbs.
+	player_visual = Node3D.new()
+	player_visual.name = "OperatorRig"
+	player.add_child(player_visual)
+	_add_player_part(player_visual, CapsuleMesh.new(), Vector3(0, 0, 0), Color(0.12, 0.19, 0.18), Vector3(0.72, 1.0, 0.48))
+	_add_player_part(player_visual, SphereMesh.new(), Vector3(0, 0.78, 0), Color(0.045, 0.06, 0.07), Vector3(0.42, 0.42, 0.42))
+	_add_player_part(player_visual, BoxMesh.new(), Vector3(0, 0.15, 0.3), Color(0.19, 0.22, 0.2), Vector3(0.55, 0.6, 0.2))
+	player_left_leg = _add_rig_limb(player_visual, Vector3(-0.22, -0.68, 0.0), Vector3(0.23, 0.72, 0.28), Color(0.10, 0.14, 0.15))
+	player_right_leg = _add_rig_limb(player_visual, Vector3(0.22, -0.68, 0.0), Vector3(0.23, 0.72, 0.28), Color(0.10, 0.14, 0.15))
+	player_left_arm = _add_rig_limb(player_visual, Vector3(-0.48, 0.18, 0.03), Vector3(0.20, 0.68, 0.22), Color(0.13, 0.18, 0.18))
+	player_right_arm = _add_rig_limb(player_visual, Vector3(0.48, 0.18, 0.03), Vector3(0.20, 0.68, 0.22), Color(0.13, 0.18, 0.18))
 	_apply_selected_skin()
-	_add_player_part(player, BoxMesh.new(), Vector3(0, 0.15, 0.3), Color(0.19, 0.22, 0.2), Vector3(0.55, 0.6, 0.2))
 	camera_pivot = Node3D.new()
 	camera_pivot.name = "CameraPivot"
 	camera_pivot.position = Vector3(0, 1.35, 0)
@@ -859,6 +879,39 @@ func _build_player() -> void:
 	camera.current = true
 	camera.fov = 76.0
 	camera_pivot.add_child(camera)
+
+func _add_rig_limb(parent: Node3D, at: Vector3, limb_scale: Vector3, tint: Color) -> MeshInstance3D:
+	var limb := MeshInstance3D.new()
+	limb.mesh = CapsuleMesh.new()
+	limb.position = at
+	limb.scale = limb_scale
+	var material := StandardMaterial3D.new()
+	material.albedo_color = tint
+	limb.material_override = material
+	parent.add_child(limb)
+	return limb
+
+func _update_player_animation(delta: float) -> void:
+	if player == null or player_visual == null:
+		return
+	animation_clock += delta
+	var horizontal_speed := Vector2(player.velocity.x, player.velocity.z).length()
+	var moving := horizontal_speed > 0.35
+	var gait_speed := 11.0 if horizontal_speed > 6.0 else 7.0
+	var stride := sin(animation_clock * gait_speed) * (0.48 if moving else 0.025)
+	var arm_swing := sin(animation_clock * gait_speed + PI) * (0.28 if moving else 0.015)
+	if player_left_leg != null:
+		player_left_leg.rotation.x = stride
+	if player_right_leg != null:
+		player_right_leg.rotation.x = -stride
+	if player_left_arm != null:
+		player_left_arm.rotation.x = arm_swing - 0.12
+	if player_right_arm != null:
+		player_right_arm.rotation.x = -arm_swing - 0.2
+	player_visual.position.y = 0.035 + (absf(sin(animation_clock * gait_speed * 2.0)) * 0.045 if moving else 0.0)
+	if moving:
+		var target_yaw := atan2(-player.velocity.x, -player.velocity.z)
+		player_visual.rotation.y = lerp_angle(player_visual.rotation.y, target_yaw, minf(1.0, delta * 8.0))
 
 func _add_player_part(parent: Node3D, mesh_resource: Mesh, at: Vector3, tint: Color, scale_value: Vector3) -> void:
 	var part := MeshInstance3D.new()
