@@ -578,15 +578,11 @@ func _show_store() -> void:
 		if owned_kits.has(i):
 			continue
 		var kit: Dictionary = ARCADE_KITS[i]
-		var price := 100 + i * 35
-		_add_menu_button(column, "%s   •   %d CREDITS" % [kit["name"], price], func():
-			if coins >= price:
-				coins -= price
+		_add_menu_button(column, "%s   •   مجاني" % kit["name"], func():
+			if not owned_kits.has(i):
 				owned_kits.append(i)
 				_save_progress()
-				_show_store()
-			else:
-				_show_notice("الرصيد غير كافٍ — أكمل المهام لجمع المزيد.")
+			_show_store()
 		)
 	_add_menu_button(column, "ملابس الجندي", func(): _show_operator())
 	_add_menu_button(column, "العودة للرئيسية", func(): _show_main_menu())
@@ -935,7 +931,7 @@ func _apply_selected_skin() -> void:
 		"NIGHT OPS": Color(0.055, 0.07, 0.09),
 		"ELITE GUARD": Color(0.20, 0.24, 0.29)
 	}
-	for child in player.get_children():
+	for child in player_visual.get_children() if player_visual != null else []:
 		if child is MeshInstance3D and child.name == "OperatorBody":
 			var material := StandardMaterial3D.new()
 			material.albedo_color = palette.get(selected_skin, palette["STANDARD"])
@@ -1065,6 +1061,10 @@ func _update_enemies(delta: float) -> void:
 		if distance < 28.0:
 			state = "CHASE"
 		enemy.set_meta("state", state)
+		if state == "PATROL":
+			var patrol_target: Vector3 = Vector3(enemy.get_meta("patrol_point"))
+			if enemy.global_position.distance_to(patrol_target) < 1.4:
+				enemy.set_meta("patrol_point", enemy.global_position + Vector3(rng.randf_range(-10, 10), 0, rng.randf_range(-10, 10)))
 		if distance > 1.7:
 			var direction: Vector3 = to_player.normalized() if state == "CHASE" else (Vector3(enemy.get_meta("patrol_point")) - enemy.global_position).normalized()
 			enemy.velocity.x = direction.x * (2.15 if state == "CHASE" else 0.85)
