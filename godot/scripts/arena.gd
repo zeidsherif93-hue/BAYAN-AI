@@ -92,7 +92,6 @@ func _process(delta: float) -> void:
 		if respawn_timer <= 0.0 and game_started and not round_finished:
 			_respawn_player()
 	if game_started and not round_finished:
-		_update_enemies(delta)
 		enemy_spawn_clock += delta
 		if enemies.size() < MAX_ACTIVE_ENEMIES and kills < selected_goal and enemy_spawn_clock > 1.7:
 			enemy_spawn_clock = 0.0
@@ -101,7 +100,11 @@ func _process(delta: float) -> void:
 		_update_hud()
 
 func _physics_process(delta: float) -> void:
-	if not game_started or player == null or respawn_timer > 0.0:
+	if not game_started or player == null:
+		return
+	if respawn_timer <= 0.0:
+		_update_enemies(delta)
+	if respawn_timer > 0.0:
 		return
 	var keyboard := Vector2(
 		float(Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT)) - float(Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT)),
