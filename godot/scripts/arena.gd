@@ -12,18 +12,18 @@ const MAPS := {
 
 # Fictional arcade weapon profiles: values are game balance, not real-world specifications.
 const ARCADE_KITS := [
-	{"name":"PULSE-9", "damage":34.0, "delay":0.34, "range":48.0, "mag":12},
-	{"name":"VOLT REVOLVER", "damage":58.0, "delay":0.62, "range":55.0, "mag":6},
-	{"name":"FALCON SMG", "damage":19.0, "delay":0.105, "range":34.0, "mag":30},
-	{"name":"VECTOR BURST", "damage":22.0, "delay":0.13, "range":38.0, "mag":28},
-	{"name":"NOVA CARBINE", "damage":29.0, "delay":0.19, "range":58.0, "mag":30},
-	{"name":"SHADOW RIFLE", "damage":32.0, "delay":0.22, "range":62.0, "mag":27},
-	{"name":"TITAN MARKSMAN", "damage":43.0, "delay":0.42, "range":76.0, "mag":20},
-	{"name":"BREACHER", "damage":14.0, "delay":0.78, "range":20.0, "mag":8},
-	{"name":"AUTO BREACHER", "damage":11.0, "delay":0.22, "range":22.0, "mag":16},
-	{"name":"GHOST RAIL", "damage":90.0, "delay":1.05, "range":100.0, "mag":5},
-	{"name":"HEAVY PULSE", "damage":24.0, "delay":0.16, "range":48.0, "mag":55},
-	{"name":"COMET LAUNCHER", "damage":100.0, "delay":1.35, "range":70.0, "mag":3}
+	{"name":"نبضة ٩", "damage":34.0, "delay":0.34, "range":48.0, "mag":12},
+	{"name":"مسدس فولت", "damage":58.0, "delay":0.62, "range":55.0, "mag":6},
+	{"name":"فالكون رشاش", "damage":19.0, "delay":0.105, "range":34.0, "mag":30},
+	{"name":"فيكتور", "damage":22.0, "delay":0.13, "range":38.0, "mag":28},
+	{"name":"نوفا", "damage":29.0, "delay":0.19, "range":58.0, "mag":30},
+	{"name":"شادو", "damage":32.0, "delay":0.22, "range":62.0, "mag":27},
+	{"name":"تايتن", "damage":43.0, "delay":0.42, "range":76.0, "mag":20},
+	{"name":"بريشر", "damage":14.0, "delay":0.78, "range":20.0, "mag":8},
+	{"name":"بريشر آلي", "damage":11.0, "delay":0.22, "range":22.0, "mag":16},
+	{"name":"غوست", "damage":90.0, "delay":1.05, "range":100.0, "mag":5},
+	{"name":"نبضة ثقيلة", "damage":24.0, "delay":0.16, "range":48.0, "mag":55},
+	{"name":"قاذف المذنب", "damage":100.0, "delay":1.35, "range":70.0, "mag":3}
 ]
 
 const ROUND_GOAL := 30
@@ -342,12 +342,15 @@ func _add_touch_button(parent: Control, text_value: String, offset: Vector2, dim
 func _show_main_menu() -> void:
 	_clear_menu()
 	menu_panel = _new_menu_panel()
+	menu_panel.layout_direction = Control.LAYOUT_DIRECTION_RTL
 	var scroll := ScrollContainer.new()
+	scroll.layout_direction = Control.LAYOUT_DIRECTION_RTL
 	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	menu_panel.add_child(scroll)
 	var layout := HBoxContainer.new()
+	layout.layout_direction = Control.LAYOUT_DIRECTION_RTL
 	layout.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	layout.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	layout.add_theme_constant_override("separation", 34)
@@ -360,6 +363,7 @@ func _show_main_menu() -> void:
 	layout.add_child(brand)
 	var title := Label.new()
 	title.text = "كراش أوبس"
+	title.layout_direction = Control.LAYOUT_DIRECTION_RTL
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.add_theme_font_size_override("font_size", 42)
 	title.add_theme_color_override("font_color", Color(1.0, 0.69, 0.18))
@@ -595,13 +599,13 @@ func _show_armory() -> void:
 		var kit: Dictionary = ARCADE_KITS[i]
 		_add_menu_button(column, "%02d  %s" % [i + 1, kit["name"]], func():
 			_equip_kit(i)
-			_show_notice("EQUIPPED: %s" % kit["name"])
+			_show_notice("تم اختيار: %s" % kit["name"])
 		)
 	_add_menu_button(column, "زيارة المتجر", func(): _show_store())
 	_add_menu_button(column, "العودة للرئيسية", func(): _show_main_menu())
 
 func _show_controls() -> void:
-	_show_notice("PC: WASD move • Mouse aim • Click fire • Shift run • Space jump • Ctrl crouch • R reload • 1-4 swap • Q previous • C scope • Tab map • Esc pause.\nPHONE LANDSCAPE: left joystick move • drag right side to aim • FIRE • RELOAD • RUN • JUMP • SWAP • CROUCH • SCOPE • MAP • PAUSE.")
+	_show_notice("طريقة التحكم:\n\nعلى الهاتف بالوضع الأفقي:\n• عصا الحركة في يسار الشاشة للتحرك.\n• اسحب في يمين الشاشة لتحريك الكاميرا والتصويب.\n• زر إطلاق لإطلاق النار.\n• زر تلقيم لإعادة تعبئة الذخيرة.\n• زر جري للتبديل بين المشي والجري.\n• زر قفز للقفز.\n• زر تبديل لتغيير السلاح.\n• زر انحناء للتبديل بين الوقوف والانحناء.\n• زر منظار لتقريب الرؤية.\n• زر خريطة لإظهار الخريطة المصغرة.\n• زر إيقاف لفتح قائمة الإيقاف.\n\nعلى الكمبيوتر: WASD للحركة، الماوس للتصويب، R للتلقيم، Shift للجري، Space للقفز، وEsc للإيقاف.")
 
 func _show_notice(message: String) -> void:
 	_clear_menu()
@@ -645,6 +649,7 @@ func _new_menu_panel() -> PanelContainer:
 func _add_menu_button(parent: Control, caption: String, callback: Callable) -> void:
 	var button := Button.new()
 	button.text = caption
+	button.layout_direction = Control.LAYOUT_DIRECTION_RTL
 	button.custom_minimum_size = Vector2(0, 54)
 	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	button.add_theme_font_size_override("font_size", 16)
