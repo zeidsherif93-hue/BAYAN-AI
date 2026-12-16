@@ -34,6 +34,7 @@ var player: CharacterBody3D
 var camera: Camera3D
 var hud_layer: CanvasLayer
 var menu_panel: PanelContainer
+var menu_backdrop: ColorRect
 var status_label: Label
 var ammo_label: Label
 var objective_label: Label
@@ -202,11 +203,11 @@ func _build_ui() -> void:
 	root.mouse_filter = Control.MOUSE_FILTER_PASS
 	hud_layer.add_child(root)
 
-	var backdrop := ColorRect.new()
-	backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	backdrop.color = Color(0.012, 0.025, 0.045, 1.0)
-	backdrop.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	root.add_child(backdrop)
+	menu_backdrop = ColorRect.new()
+	menu_backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	menu_backdrop.color = Color(0.012, 0.025, 0.045, 1.0)
+	menu_backdrop.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(menu_backdrop)
 	status_label = _make_label(root, Vector2(22, 14), Vector2(390, 34), 19, Color(1.0, 0.72, 0.25))
 	objective_label = _make_label(root, Vector2(22, 48), Vector2(360, 28), 16, ui_font_color)
 	ammo_label = _make_label(root, Vector2(22, 80), Vector2(340, 28), 16, ui_font_color)
@@ -486,6 +487,8 @@ func _show_notice(message: String) -> void:
 	_add_menu_button(column, "BACK TO MENU", func(): _show_main_menu())
 
 func _new_menu_panel() -> PanelContainer:
+	if menu_backdrop != null:
+		menu_backdrop.visible = true
 	var panel := PanelContainer.new()
 	panel.anchor_left = 0.5
 	panel.anchor_right = 0.5
@@ -526,6 +529,8 @@ func _clear_menu() -> void:
 
 func _start_operation(map_key: String) -> void:
 	selected_map = map_key
+	if menu_backdrop != null:
+		menu_backdrop.visible = false
 	_clear_menu()
 	_build_operation_world()
 	_build_player()
@@ -959,6 +964,8 @@ func _pause_game() -> void:
 
 func _resume_game() -> void:
 	_clear_menu()
+	if menu_backdrop != null:
+		menu_backdrop.visible = false
 	game_started = true
 
 func _update_hud() -> void:
