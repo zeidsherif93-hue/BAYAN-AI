@@ -675,6 +675,8 @@ func _start_operation(map_key: String) -> void:
 	respawn_timer = 0.0
 	fire_cooldown = 0.0
 	reload_timer = 0.0
+	yaw = 0.0
+	pitch = -0.12
 	is_reloading = false
 	is_sprinting = false
 	is_crouching = false
