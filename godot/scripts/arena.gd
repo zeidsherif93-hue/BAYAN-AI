@@ -47,6 +47,9 @@ var selected_map := "underground"
 var selected_goal := ROUND_GOAL
 var kills := 0
 var coins := 0
+var owned_kits: Array[int] = [0, 2, 4]
+var owned_skins: Array[String] = ["STANDARD"]
+var selected_skin := "STANDARD"
 var player_health := 100.0
 var max_health := 100.0
 var respawn_timer := 0.0
@@ -199,6 +202,11 @@ func _build_ui() -> void:
 	root.mouse_filter = Control.MOUSE_FILTER_PASS
 	hud_layer.add_child(root)
 
+	var backdrop := ColorRect.new()
+	backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	backdrop.color = Color(0.012, 0.025, 0.045, 1.0)
+	backdrop.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(backdrop)
 	status_label = _make_label(root, Vector2(22, 14), Vector2(390, 34), 19, Color(1.0, 0.72, 0.25))
 	objective_label = _make_label(root, Vector2(22, 48), Vector2(360, 28), 16, ui_font_color)
 	ammo_label = _make_label(root, Vector2(22, 80), Vector2(340, 28), 16, ui_font_color)
@@ -310,10 +318,13 @@ func _show_main_menu() -> void:
 	subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	subtitle.add_theme_font_size_override("font_size", 15)
 	column.add_child(subtitle)
-	_add_menu_button(column, "START SOLO", func(): _show_map_select())
-	_add_menu_button(column, "LOCAL FRIENDS — COMING LATER", func(): _show_notice("اللعب المحلي مع الأصدقاء ضمن مرحلة لاحقة من التطوير."))
-	_add_menu_button(column, "ARMORY — 12 ARCADE KITS", func(): _show_armory())
+	_add_menu_button(column, "START OPERATION", func(): _show_map_select())
+	_add_menu_button(column, "OPERATIONS / MAPS", func(): _show_map_select())
+	_add_menu_button(column, "OPERATOR / OUTFITS", func(): _show_operator())
+	_add_menu_button(column, "ARMORY / WEAPONS", func(): _show_armory())
+	_add_menu_button(column, "STORE / UNLOCKS", func(): _show_store())
 	_add_menu_button(column, "SETTINGS / CONTROLS", func(): _show_controls())
+	_add_menu_button(column, "LOCAL FRIENDS — COMING LATER", func(): _show_notice("اللعب المحلي مع الأصدقاء ضمن مرحلة لاحقة من التطوير."))
 	_add_menu_button(column, "EXIT", func(): get_tree().quit())
 
 func _show_map_select() -> void:
@@ -336,6 +347,70 @@ func _show_map_select() -> void:
 	for goal in [30, 45, 60]:
 		_add_menu_button(goal_row, str(goal) + " TARGET", func(): selected_goal = goal)
 
+func _show_operator() -> void:
+	_clear_menu()
+	menu_panel = _new_menu_panel()
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 8)
+	menu_panel.add_child(column)
+	var title := Label.new()
+	title.text = "OPERATOR CUSTOMIZATION"
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_font_size_override("font_size", 24)
+	title.add_theme_color_override("font_color", Color(1.0, 0.72, 0.24))
+	column.add_child(title)
+	var balance := Label.new()
+	balance.text = "CREDITS: %d   •   SELECTED: %s" % [coins, selected_skin]
+	column.add_child(balance)
+	for skin in ["STANDARD", "DESERT SCOUT", "ARCTIC UNIT", "NIGHT OPS", "ELITE GUARD"]:
+		var price := 0 if skin == "STANDARD" else 120 + (["DESERT SCOUT", "ARCTIC UNIT", "NIGHT OPS", "ELITE GUARD"].find(skin) * 80)
+		var owned := owned_skins.has(skin)
+		var caption := ("EQUIPPED  " if selected_skin == skin else ("SELECT  " if owned else "UNLOCK %d  " % price)) + skin
+		_add_menu_button(column, caption, func():
+			if owned_skins.has(skin):
+				selected_skin = skin
+				_show_operator()
+			elif coins >= price:
+				coins -= price
+				owned_skins.append(skin)
+				selected_skin = skin
+				_show_operator()
+			else:
+				_show_notice("NOT ENOUGH CREDITS — COMPLETE OPERATIONS TO EARN MORE.")
+		)
+	_add_menu_button(column, "BACK TO MAIN MENU", func(): _show_main_menu())
+
+func _show_store() -> void:
+	_clear_menu()
+	menu_panel = _new_menu_panel()
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 7)
+	menu_panel.add_child(column)
+	var title := Label.new()
+	title.text = "FIELD STORE"
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_font_size_override("font_size", 26)
+	title.add_theme_color_override("font_color", Color(1.0, 0.72, 0.24))
+	column.add_child(title)
+	var balance := Label.new()
+	balance.text = "AVAILABLE CREDITS: %d" % coins
+	column.add_child(balance)
+	for i in range(ARCADE_KITS.size()):
+		if owned_kits.has(i):
+			continue
+		var kit: Dictionary = ARCADE_KITS[i]
+		var price := 100 + i * 35
+		_add_menu_button(column, "%s   •   %d CREDITS" % [kit["name"], price], func():
+			if coins >= price:
+				coins -= price
+				owned_kits.append(i)
+				_show_store()
+			else:
+				_show_notice("NOT ENOUGH CREDITS — COMPLETE OPERATIONS TO EARN MORE.")
+		)
+	_add_menu_button(column, "OPERATOR OUTFITS", func(): _show_operator())
+	_add_menu_button(column, "BACK TO MAIN MENU", func(): _show_main_menu())
+
 func _show_armory() -> void:
 	_clear_menu()
 	menu_panel = _new_menu_panel()
@@ -347,10 +422,14 @@ func _show_armory() -> void:
 	title.add_theme_font_size_override("font_size", 25)
 	title.add_theme_color_override("font_color", Color(1.0, 0.72, 0.24))
 	column.add_child(title)
-	for i in range(ARCADE_KITS.size()):
+	for i in owned_kits:
 		var kit: Dictionary = ARCADE_KITS[i]
-		_add_menu_button(column, "%02d  %s" % [i + 1, kit["name"]], func(): _equip_kit(i))
-	_add_menu_button(column, "BACK", func(): _show_main_menu())
+		_add_menu_button(column, "%02d  %s" % [i + 1, kit["name"]], func():
+			_equip_kit(i)
+			_show_notice("EQUIPPED: %s" % kit["name"])
+		)
+	_add_menu_button(column, "VISIT FIELD STORE", func(): _show_store())
+	_add_menu_button(column, "BACK TO MAIN MENU", func(): _show_main_menu())
 
 func _show_controls() -> void:
 	_show_notice("PC: WASD move • Mouse aim • Click fire • Shift run • Space jump • Ctrl crouch • R reload • 1-4 swap • Q previous • C scope • Tab map • Esc pause.\nPHONE LANDSCAPE: left joystick move • drag right side to aim • FIRE • RELOAD • RUN • JUMP • SWAP • CROUCH • SCOPE • MAP • PAUSE.")
@@ -690,14 +769,14 @@ func _update_enemies(delta: float) -> void:
 		if not is_instance_valid(enemy):
 			enemies.erase(enemy)
 			continue
-		var to_player := player.global_position - enemy.global_position
-		var distance := to_player.length()
+		var to_player: Vector3 = player.global_position - enemy.global_position
+		var distance: float = to_player.length()
 		var state := "PATROL"
 		if distance < 28.0:
 			state = "CHASE"
 		enemy.set_meta("state", state)
 		if distance > 1.7:
-			var direction := to_player.normalized() if state == "CHASE" else (Vector3(enemy.get_meta("patrol_point")) - enemy.global_position).normalized()
+			var direction: Vector3 = to_player.normalized() if state == "CHASE" else (Vector3(enemy.get_meta("patrol_point")) - enemy.global_position).normalized()
 			enemy.velocity.x = direction.x * (2.15 if state == "CHASE" else 0.85)
 			enemy.velocity.z = direction.z * (2.15 if state == "CHASE" else 0.85)
 			enemy.move_and_slide()
@@ -748,6 +827,8 @@ func _finish_reload() -> void:
 	_update_hud()
 
 func _equip_kit(index: int) -> void:
+	if not owned_kits.has(index):
+		return
 	active_kit = clampi(index, 0, ARCADE_KITS.size() - 1)
 	ammo_in_mag = int(ARCADE_KITS[active_kit]["mag"])
 	reserve_ammo = ammo_in_mag * 4
