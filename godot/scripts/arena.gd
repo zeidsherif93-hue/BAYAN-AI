@@ -305,34 +305,67 @@ func _add_touch_button(parent: Control, text_value: String, offset: Vector2, dim
 func _show_main_menu() -> void:
 	_clear_menu()
 	menu_panel = _new_menu_panel()
-	var column := VBoxContainer.new()
-	column.add_theme_constant_override("separation", 12)
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	menu_panel.add_child(scroll)
-	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	scroll.add_child(column)
+	var layout := HBoxContainer.new()
+	layout.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	layout.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	layout.add_theme_constant_override("separation", 34)
+	scroll.add_child(layout)
+
+	var brand := VBoxContainer.new()
+	brand.custom_minimum_size = Vector2(285, 0)
+	brand.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	brand.add_theme_constant_override("separation", 14)
+	layout.add_child(brand)
 	var title := Label.new()
 	title.text = "CRASH OPS"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.add_theme_font_size_override("font_size", 42)
 	title.add_theme_color_override("font_color", Color(1.0, 0.69, 0.18))
-	column.add_child(title)
+	brand.add_child(title)
 	var subtitle := Label.new()
 	subtitle.text = "OFFLINE COMBAT OPERATIONS"
 	subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	subtitle.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	subtitle.add_theme_font_size_override("font_size", 15)
-	column.add_child(subtitle)
-	_add_menu_button(column, "START OPERATION", func(): _show_map_select())
-	_add_menu_button(column, "OPERATIONS / MAPS", func(): _show_map_select())
-	_add_menu_button(column, "OPERATOR / OUTFITS", func(): _show_operator())
-	_add_menu_button(column, "ARMORY / WEAPONS", func(): _show_armory())
-	_add_menu_button(column, "STORE / UNLOCKS", func(): _show_store())
-	_add_menu_button(column, "SETTINGS / CONTROLS", func(): _show_controls())
-	_add_menu_button(column, "LOCAL FRIENDS — COMING LATER", func(): _show_notice("اللعب المحلي مع الأصدقاء ضمن مرحلة لاحقة من التطوير."))
-	_add_menu_button(column, "EXIT", func(): get_tree().quit())
+	brand.add_child(subtitle)
+	var briefing := Label.new()
+	briefing.text = "SELECT YOUR NEXT OPERATION\\n\\nFour combat zones • Operator customization • Tactical armory"
+	briefing.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	briefing.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	briefing.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	briefing.add_theme_color_override("font_color", Color(0.68, 0.76, 0.82))
+	brand.add_child(briefing)
+
+	var actions := VBoxContainer.new()
+	actions.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	actions.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	actions.add_theme_constant_override("separation", 12)
+	layout.add_child(actions)
+	var row_one := HBoxContainer.new()
+	row_one.add_theme_constant_override("separation", 12)
+	actions.add_child(row_one)
+	_add_menu_button(row_one, "START OPERATION", func(): _show_map_select())
+	_add_menu_button(row_one, "OPERATIONS / MAPS", func(): _show_map_select())
+	var row_two := HBoxContainer.new()
+	row_two.add_theme_constant_override("separation", 12)
+	actions.add_child(row_two)
+	_add_menu_button(row_two, "OPERATOR / OUTFITS", func(): _show_operator())
+	_add_menu_button(row_two, "ARMORY / WEAPONS", func(): _show_armory())
+	var row_three := HBoxContainer.new()
+	row_three.add_theme_constant_override("separation", 12)
+	actions.add_child(row_three)
+	_add_menu_button(row_three, "STORE / UNLOCKS", func(): _show_store())
+	_add_menu_button(row_three, "SETTINGS / CONTROLS", func(): _show_controls())
+	var row_four := HBoxContainer.new()
+	row_four.add_theme_constant_override("separation", 12)
+	actions.add_child(row_four)
+	_add_menu_button(row_four, "LOCAL FRIENDS — COMING LATER", func(): _show_notice("اللعب المحلي مع الأصدقاء ضمن مرحلة لاحقة من التطوير."))
+	_add_menu_button(row_four, "EXIT", func(): get_tree().quit())
 
 func _show_map_select() -> void:
 	_clear_menu()
@@ -510,7 +543,7 @@ func _new_menu_panel() -> PanelContainer:
 func _add_menu_button(parent: Control, caption: String, callback: Callable) -> void:
 	var button := Button.new()
 	button.text = caption
-	button.custom_minimum_size = Vector2(0, 42)
+	button.custom_minimum_size = Vector2(0, 54)
 	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	button.add_theme_font_size_override("font_size", 16)
 	var style := StyleBoxFlat.new()
