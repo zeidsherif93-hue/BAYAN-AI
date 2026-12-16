@@ -394,6 +394,7 @@ func _show_operator() -> void:
 				coins -= price
 				owned_skins.append(skin)
 				selected_skin = skin
+				_apply_selected_skin()
 				_show_operator()
 			else:
 				_show_notice("NOT ENOUGH CREDITS — COMPLETE OPERATIONS TO EARN MORE.")
