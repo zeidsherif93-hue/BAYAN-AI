@@ -69,11 +69,11 @@ jobs:
           echo "Release signing key and password are injected only for this build."
       - name: Validate Crash Ops branding assets
         run: |
-          test -s godot/icon.svg
-          grep -F 'config/icon="res://icon.svg"' godot/project.godot
-          grep -F 'launcher_icons/main_192x192="res://icon.svg"' godot/export_presets.cfg
-          grep -F 'launcher_icons/adaptive_foreground_432x432="res://icon.svg"' godot/export_presets.cfg
-          grep -F 'launcher_icons/adaptive_background_432x432="res://icon.svg"' godot/export_presets.cfg
+          test -s godot/crashops_logo.svg
+          grep -F 'config/icon="res://crashops_logo.svg"' godot/project.godot
+          grep -F 'launcher_icons/main_192x192="res://crashops_logo.svg"' godot/export_presets.cfg
+          grep -F 'launcher_icons/adaptive_foreground_432x432="res://crashops_logo.svg"' godot/export_presets.cfg
+          grep -F 'launcher_icons/adaptive_background_432x432="res://crashops_logo.svg"' godot/export_presets.cfg
       - name: Validate Godot project and fail on script errors
         run: |
           set -o pipefail
