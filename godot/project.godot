@@ -4,6 +4,7 @@ config_version=5
 [application]
 config/use_hidden_project_data_directory=false
 config/name="Crash Ops"
+config/icon="res://icon.svg"
 run/main_scene="res://scenes/arena.tscn"
 
 [display]
