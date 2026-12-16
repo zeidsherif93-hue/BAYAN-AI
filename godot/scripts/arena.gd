@@ -413,7 +413,7 @@ func _show_main_menu() -> void:
 	var row_three := HBoxContainer.new()
 	row_three.add_theme_constant_override("separation", 12)
 	actions.add_child(row_three)
-	_add_menu_button(row_three, "المتجر والتطوير", func(): _show_store())
+	_add_menu_button(row_three, "التجهيزات المجانية", func(): _show_store())
 	_add_menu_button(row_three, "الإعدادات والتحكم", func(): _show_controls())
 	var row_four := HBoxContainer.new()
 	row_four.add_theme_constant_override("separation", 12)
@@ -561,12 +561,19 @@ func _show_store() -> void:
 	title.add_theme_font_size_override("font_size", 26)
 	title.add_theme_color_override("font_color", Color(1.0, 0.72, 0.24))
 	column.add_child(title)
+	var free_note := Label.new()
+	free_note.text = "كل الأسلحة والملابس مفتوحة مجانًا — لا توجد مشتريات أو مدفوعات داخل اللعبة."
+	free_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	free_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	column.add_child(free_note)
 	var balance := Label.new()
-	balance.text = "الرصيد المتاح: %d" % coins
+	balance.text = "رصيد المهام: %d" % coins
 	column.add_child(balance)
+	var locked_count := 0
 	for i in range(ARCADE_KITS.size()):
 		if owned_kits.has(i):
 			continue
+		locked_count += 1
 		var kit: Dictionary = ARCADE_KITS[i]
 		_add_menu_button(column, "%s   •   مجاني" % kit["name"], func():
 			if not owned_kits.has(i):
@@ -574,6 +581,11 @@ func _show_store() -> void:
 				_save_progress()
 			_show_store()
 		)
+	if locked_count == 0:
+		var unlocked := Label.new()
+		unlocked.text = "تم فتح جميع الأسلحة — استمتع بها مجانًا."
+		unlocked.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		column.add_child(unlocked)
 	_add_menu_button(column, "ملابس الجندي", func(): _show_operator())
 	_add_menu_button(column, "العودة للرئيسية", func(): _show_main_menu())
 
