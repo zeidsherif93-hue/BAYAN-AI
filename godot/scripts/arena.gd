@@ -521,6 +521,7 @@ func _show_operator() -> void:
 		_add_menu_button(column, caption, func():
 			if owned_skins.has(skin):
 				selected_skin = skin
+				_save_progress()
 				_apply_selected_skin()
 				_show_operator()
 			elif coins >= price:
