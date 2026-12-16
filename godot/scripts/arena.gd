@@ -250,6 +250,10 @@ func _build_ui() -> void:
 	_add_touch_button(root, "RUN", Vector2(-350, -100), Vector2(88, 60), func(): is_sprinting = not is_sprinting, Color(0.22, 0.48, 0.65))
 	_add_touch_button(root, "JUMP", Vector2(-455, -100), Vector2(88, 60), func(): _jump(), Color(0.2, 0.58, 0.48))
 	_add_touch_button(root, "SWAP", Vector2(-240, -174), Vector2(96, 54), func(): _equip_kit(posmod(active_kit + 1, ARCADE_KITS.size())), Color(0.34, 0.4, 0.58))
+	_add_touch_button(root, "CROUCH", Vector2(-350, -174), Vector2(88, 54), func(): is_crouching = not is_crouching, Color(0.35, 0.43, 0.52))
+	_add_touch_button(root, "SCOPE", Vector2(-455, -174), Vector2(88, 54), func(): _toggle_scope(), Color(0.18, 0.48, 0.62))
+	_add_touch_button(root, "MAP", Vector2(-565, -100), Vector2(88, 60), func(): _toggle_minimap(), Color(0.28, 0.42, 0.35))
+	_add_touch_button(root, "PAUSE", Vector2(-565, -174), Vector2(88, 54), func(): _pause_game(), Color(0.42, 0.34, 0.28))
 
 	damage_flash = ColorRect.new()
 	damage_flash.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -349,7 +353,7 @@ func _show_armory() -> void:
 	_add_menu_button(column, "BACK", func(): _show_main_menu())
 
 func _show_controls() -> void:
-	_show_notice("PC: WASD move • Mouse aim/fire • Shift run • Space jump • R reload • 1-4 swap • Q previous • C scope • Tab map\nPHONE: left drag move • right drag aim • FIRE / RELOAD / RUN / JUMP / SWAP buttons.")
+	_show_notice("PC: WASD move • Mouse aim • Click fire • Shift run • Space jump • Ctrl crouch • R reload • 1-4 swap • Q previous • C scope • Tab map • Esc pause.\nPHONE LANDSCAPE: left joystick move • drag right side to aim • FIRE • RELOAD • RUN • JUMP • SWAP • CROUCH • SCOPE • MAP • PAUSE.")
 
 func _show_notice(message: String) -> void:
 	_clear_menu()
@@ -754,6 +758,11 @@ func _toggle_scope() -> void:
 	scope_enabled = not scope_enabled
 	if camera != null:
 		camera.fov = 48.0 if scope_enabled else 76.0
+
+func _toggle_minimap() -> void:
+	map_visible = not map_visible
+	if minimap != null:
+		minimap.visible = map_visible
 
 func _jump() -> void:
 	if player != null and player.is_on_floor():
