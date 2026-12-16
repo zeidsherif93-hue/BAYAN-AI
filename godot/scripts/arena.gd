@@ -388,6 +388,7 @@ func _show_operator() -> void:
 		_add_menu_button(column, caption, func():
 			if owned_skins.has(skin):
 				selected_skin = skin
+				_apply_selected_skin()
 				_show_operator()
 			elif coins >= price:
 				coins -= price
@@ -671,8 +672,8 @@ func _build_player() -> void:
 	player.add_child(collision)
 	# Stylized tactical silhouette built from simple shapes.
 	_add_player_part(player, CapsuleMesh.new(), Vector3(0, 0, 0), Color(0.12, 0.19, 0.18), Vector3(0.72, 1.0, 0.48))
-	_apply_selected_skin()
 	_add_player_part(player, SphereMesh.new(), Vector3(0, 0.78, 0), Color(0.12, 0.15, 0.16), Vector3(0.42, 0.42, 0.42))
+	_apply_selected_skin()
 	_add_player_part(player, BoxMesh.new(), Vector3(0, 0.15, 0.3), Color(0.19, 0.22, 0.2), Vector3(0.55, 0.6, 0.2))
 	camera = Camera3D.new()
 	camera.position = Vector3(0, 2.7, 5.4)
