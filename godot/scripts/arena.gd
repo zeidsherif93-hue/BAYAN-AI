@@ -412,6 +412,68 @@ func _show_operator() -> void:
 	title.add_theme_font_size_override("font_size", 24)
 	title.add_theme_color_override("font_color", Color(1.0, 0.72, 0.24))
 	column.add_child(title)
+	var preview_label := Label.new()
+	preview_label.text = "ACTIVE OPERATOR PREVIEW"
+	preview_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	preview_label.add_theme_color_override("font_color", Color(0.72, 0.82, 0.88))
+	column.add_child(preview_label)
+	var preview_container := SubViewportContainer.new()
+	preview_container.custom_minimum_size = Vector2(300, 260)
+	preview_container.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	preview_container.stretch = true
+	column.add_child(preview_container)
+	var preview_viewport := SubViewport.new()
+	preview_viewport.size = Vector2i(300, 260)
+	preview_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	preview_container.add_child(preview_viewport)
+	var preview_world := Node3D.new()
+	preview_viewport.add_child(preview_world)
+	var preview_environment := WorldEnvironment.new()
+	var preview_env := Environment.new()
+	preview_env.background_mode = Environment.BG_COLOR
+	preview_env.background_color = Color(0.025, 0.045, 0.065)
+	preview_env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	preview_env.ambient_light_color = Color(0.72, 0.82, 0.9)
+	preview_env.ambient_light_energy = 0.8
+	preview_environment.environment = preview_env
+	preview_world.add_child(preview_environment)
+	var preview_camera := Camera3D.new()
+	preview_camera.position = Vector3(0, 1.35, 4.6)
+	preview_camera.look_at(Vector3(0, 1.0, 0), Vector3.UP)
+	preview_camera.current = true
+	preview_world.add_child(preview_camera)
+	var preview_light := DirectionalLight3D.new()
+	preview_light.rotation_degrees = Vector3(-28, -24, 0)
+	preview_light.light_energy = 1.2
+	preview_world.add_child(preview_light)
+	var skin_palette := {
+		"STANDARD": Color(0.12, 0.19, 0.18),
+		"DESERT SCOUT": Color(0.48, 0.34, 0.18),
+		"ARCTIC UNIT": Color(0.48, 0.66, 0.72),
+		"NIGHT OPS": Color(0.055, 0.07, 0.09),
+		"ELITE GUARD": Color(0.20, 0.24, 0.29)
+	}
+	var preview_body := MeshInstance3D.new()
+	var preview_body_mesh := CapsuleMesh.new()
+	preview_body_mesh.radius = 0.42
+	preview_body_mesh.height = 1.55
+	preview_body.mesh = preview_body_mesh
+	preview_body.position = Vector3(0, 0.82, 0)
+	var preview_body_material := StandardMaterial3D.new()
+	preview_body_material.albedo_color = skin_palette.get(selected_skin, skin_palette["STANDARD"])
+	preview_body_material.roughness = 0.82
+	preview_body.material_override = preview_body_material
+	preview_world.add_child(preview_body)
+	var preview_head := MeshInstance3D.new()
+	var preview_head_mesh := SphereMesh.new()
+	preview_head_mesh.radius = 0.27
+	preview_head_mesh.height = 0.54
+	preview_head.mesh = preview_head_mesh
+	preview_head.position = Vector3(0, 1.82, 0)
+	var preview_head_material := StandardMaterial3D.new()
+	preview_head_material.albedo_color = Color(0.16, 0.19, 0.21)
+	preview_head.material_override = preview_head_material
+	preview_world.add_child(preview_head)
 	var balance := Label.new()
 	balance.text = "CREDITS: %d   •   SELECTED: %s" % [coins, selected_skin]
 	column.add_child(balance)
