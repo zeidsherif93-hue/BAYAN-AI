@@ -1,9 +1,9 @@
-; Crash Ops 3D prototype — Godot 4.8
+; Crash Ops standalone Android game
 config_version=5
 
 [application]
 config/use_hidden_project_data_directory=false
-config/name="Crash Ops 3D"
+config/name="Crash Ops"
 run/main_scene="res://scenes/arena.tscn"
 
 [display]
