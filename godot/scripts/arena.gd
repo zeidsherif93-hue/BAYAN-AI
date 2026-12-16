@@ -306,7 +306,13 @@ func _show_main_menu() -> void:
 	menu_panel = _new_menu_panel()
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 12)
-	menu_panel.add_child(column)
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	menu_panel.add_child(scroll)
+	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(column)
 	var title := Label.new()
 	title.text = "CRASH OPS"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -332,7 +338,13 @@ func _show_map_select() -> void:
 	menu_panel = _new_menu_panel()
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 9)
-	menu_panel.add_child(column)
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	menu_panel.add_child(scroll)
+	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(column)
 	var title := Label.new()
 	title.text = "SELECT OPERATION"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -346,13 +358,20 @@ func _show_map_select() -> void:
 	column.add_child(goal_row)
 	for goal in [30, 45, 60]:
 		_add_menu_button(goal_row, str(goal) + " TARGET", func(): selected_goal = goal)
+	_add_menu_button(column, "BACK TO MAIN MENU", func(): _show_main_menu())
 
 func _show_operator() -> void:
 	_clear_menu()
 	menu_panel = _new_menu_panel()
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 8)
-	menu_panel.add_child(column)
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	menu_panel.add_child(scroll)
+	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(column)
 	var title := Label.new()
 	title.text = "OPERATOR CUSTOMIZATION"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -385,7 +404,13 @@ func _show_store() -> void:
 	menu_panel = _new_menu_panel()
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 7)
-	menu_panel.add_child(column)
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	menu_panel.add_child(scroll)
+	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(column)
 	var title := Label.new()
 	title.text = "FIELD STORE"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -416,7 +441,13 @@ func _show_armory() -> void:
 	menu_panel = _new_menu_panel()
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 6)
-	menu_panel.add_child(column)
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	menu_panel.add_child(scroll)
+	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(column)
 	var title := Label.new()
 	title.text = "ARCADE ARMORY"
 	title.add_theme_font_size_override("font_size", 25)
@@ -438,7 +469,13 @@ func _show_notice(message: String) -> void:
 	_clear_menu()
 	menu_panel = _new_menu_panel()
 	var column := VBoxContainer.new()
-	menu_panel.add_child(column)
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	menu_panel.add_child(scroll)
+	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(column)
 	var label := Label.new()
 	label.text = message
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -452,10 +489,10 @@ func _new_menu_panel() -> PanelContainer:
 	panel.anchor_right = 0.5
 	panel.anchor_top = 0.5
 	panel.anchor_bottom = 0.5
-	panel.offset_left = -250
-	panel.offset_right = 250
-	panel.offset_top = -260
-	panel.offset_bottom = 260
+	panel.offset_left = -450
+	panel.offset_right = 450
+	panel.offset_top = -310
+	panel.offset_bottom = 310
 	var style := StyleBoxFlat.new()
 	style.bg_color = Color(0.018, 0.03, 0.045, 0.96)
 	style.border_color = Color(0.92, 0.58, 0.16)
@@ -634,6 +671,7 @@ func _build_player() -> void:
 	player.add_child(collision)
 	# Stylized tactical silhouette built from simple shapes.
 	_add_player_part(player, CapsuleMesh.new(), Vector3(0, 0, 0), Color(0.12, 0.19, 0.18), Vector3(0.72, 1.0, 0.48))
+	_apply_selected_skin()
 	_add_player_part(player, SphereMesh.new(), Vector3(0, 0.78, 0), Color(0.12, 0.15, 0.16), Vector3(0.42, 0.42, 0.42))
 	_add_player_part(player, BoxMesh.new(), Vector3(0, 0.15, 0.3), Color(0.19, 0.22, 0.2), Vector3(0.55, 0.6, 0.2))
 	camera = Camera3D.new()
@@ -646,12 +684,31 @@ func _build_player() -> void:
 func _add_player_part(parent: Node3D, mesh_resource: Mesh, at: Vector3, tint: Color, scale_value: Vector3) -> void:
 	var part := MeshInstance3D.new()
 	part.mesh = mesh_resource
+	if at == Vector3.ZERO:
+		part.name = "OperatorBody"
 	part.position = at
 	part.scale = scale_value
 	var material := StandardMaterial3D.new()
 	material.albedo_color = tint
 	part.material_override = material
 	parent.add_child(part)
+
+func _apply_selected_skin() -> void:
+	if player == null:
+		return
+	var palette := {
+		"STANDARD": Color(0.12, 0.19, 0.18),
+		"DESERT SCOUT": Color(0.48, 0.34, 0.18),
+		"ARCTIC UNIT": Color(0.48, 0.66, 0.72),
+		"NIGHT OPS": Color(0.055, 0.07, 0.09),
+		"ELITE GUARD": Color(0.20, 0.24, 0.29)
+	}
+	for child in player.get_children():
+		if child is MeshInstance3D and child.name == "OperatorBody":
+			var material := StandardMaterial3D.new()
+			material.albedo_color = palette.get(selected_skin, palette["STANDARD"])
+			material.roughness = 0.82
+			child.material_override = material
 
 func _spawn_enemy() -> void:
 	if world_root == null or not game_started or kills >= selected_goal:
@@ -856,7 +913,13 @@ func _finish_round() -> void:
 	_clear_menu()
 	menu_panel = _new_menu_panel()
 	var column := VBoxContainer.new()
-	menu_panel.add_child(column)
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	menu_panel.add_child(scroll)
+	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(column)
 	var title := Label.new()
 	title.text = "OPERATION COMPLETE"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -877,7 +940,13 @@ func _pause_game() -> void:
 	_clear_menu()
 	menu_panel = _new_menu_panel()
 	var column := VBoxContainer.new()
-	menu_panel.add_child(column)
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	menu_panel.add_child(scroll)
+	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(column)
 	var title := Label.new()
 	title.text = "PAUSED"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
