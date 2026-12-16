@@ -532,24 +532,14 @@ func _show_operator() -> void:
 	balance.text = "الرصيد: %d   •   المختار: %s" % [coins, selected_skin]
 	column.add_child(balance)
 	for skin in ["STANDARD", "DESERT SCOUT", "ARCTIC UNIT", "NIGHT OPS", "ELITE GUARD"]:
-		var price: int = 0 if skin == "STANDARD" else 120 + (["DESERT SCOUT", "ARCTIC UNIT", "NIGHT OPS", "ELITE GUARD"].find(skin) * 80)
-		var owned := owned_skins.has(skin)
-		var caption: String = ("مُجهز  " if selected_skin == skin else ("اختيار  " if owned else "فتح %d  " % price)) + skin
+		var caption: String = ("مُجهز  " if selected_skin == skin else "اختيار مجاني  ") + skin
 		_add_menu_button(column, caption, func():
-			if owned_skins.has(skin):
-				selected_skin = skin
-				_save_progress()
-				_apply_selected_skin()
-				_show_operator()
-			elif coins >= price:
-				coins -= price
+			if not owned_skins.has(skin):
 				owned_skins.append(skin)
-				_save_progress()
-				selected_skin = skin
-				_apply_selected_skin()
-				_show_operator()
-			else:
-				_show_notice("الرصيد غير كافٍ — أكمل المهام لجمع المزيد.")
+			selected_skin = skin
+			_save_progress()
+			_apply_selected_skin()
+			_show_operator()
 		)
 	_add_menu_button(column, "العودة للرئيسية", func(): _show_main_menu())
 
@@ -768,6 +758,38 @@ func _build_operation_world() -> void:
 		obstacles.append(pos)
 	_add_map_landmarks(data)
 	_add_map_layout()
+	_add_map_details(data)
+
+func _add_map_details(data: Dictionary) -> void:
+	# Decorative, non-blocking details make each zone visually distinct.
+	var accent: Color = data["light"]
+	for i in range(12):
+		var x := -27.0 + float(i) * 4.9
+		var z := -31.2 if i % 2 == 0 else 31.2
+		_add_box(Vector3(x, 0.035, z), Vector3(2.2, 0.07, 0.18), accent.darkened(0.18), false)
+	for i in range(6):
+		var x := -24.0 + float(i) * 9.6
+		var beacon := MeshInstance3D.new()
+		var beacon_mesh := CylinderMesh.new()
+		beacon_mesh.top_radius = 0.10
+		beacon_mesh.bottom_radius = 0.16
+		beacon_mesh.height = 2.8
+		beacon.mesh = beacon_mesh
+		var beacon_material := StandardMaterial3D.new()
+		beacon_material.albedo_color = accent
+		beacon_material.emission_enabled = true
+		beacon_material.emission = accent * 0.32
+		beacon.material_override = beacon_material
+		beacon.position = Vector3(x, 1.4, -29.0 if i % 2 == 0 else 29.0)
+		world_root.add_child(beacon)
+	for i in range(10):
+		var x := rng.randf_range(-25.0, 25.0)
+		var z := rng.randf_range(-25.0, 25.0)
+		if Vector2(x, z).length() < 9.0:
+			continue
+		var crate_tint: Color = data["wall"].lightened(0.12 if i % 2 == 0 else 0.0)
+		_add_box(Vector3(x, 0.55, z), Vector3(1.2, 1.1, 1.2), crate_tint, true)
+		_add_box(Vector3(x, 1.13, z), Vector3(1.24, 0.08, 1.24), accent.darkened(0.3), false)
 
 func _add_map_layout() -> void:
 	# Distinct blockout geometry for each operation; art and final navigation polish follow later.
@@ -956,6 +978,11 @@ func _spawn_enemy() -> void:
 	enemy.add_child(collision)
 	_add_enemy_part(enemy, CapsuleMesh.new(), Vector3(0, 0, 0), Color(0.16, 0.19, 0.21), Vector3(0.78, 1.0, 0.54))
 	_add_enemy_part(enemy, SphereMesh.new(), Vector3(0, 0.78, 0), Color(0.22, 0.12, 0.1), Vector3(0.42, 0.42, 0.42))
+	_add_enemy_part(enemy, BoxMesh.new(), Vector3(0, 0.12, 0.29), Color(0.24, 0.25, 0.23), Vector3(0.58, 0.56, 0.18))
+	_add_enemy_part(enemy, CapsuleMesh.new(), Vector3(-0.45, 0.12, 0.02), Color(0.13, 0.16, 0.17), Vector3(0.18, 0.62, 0.18))
+	_add_enemy_part(enemy, CapsuleMesh.new(), Vector3(0.45, 0.12, 0.02), Color(0.13, 0.16, 0.17), Vector3(0.18, 0.62, 0.18))
+	_add_enemy_part(enemy, CapsuleMesh.new(), Vector3(-0.20, -0.68, 0.0), Color(0.11, 0.13, 0.14), Vector3(0.20, 0.70, 0.22))
+	_add_enemy_part(enemy, CapsuleMesh.new(), Vector3(0.20, -0.68, 0.0), Color(0.11, 0.13, 0.14), Vector3(0.20, 0.70, 0.22))
 	var bar_bg := MeshInstance3D.new()
 	var bar_mesh := BoxMesh.new()
 	bar_mesh.size = Vector3(0.9, 0.08, 0.04)
