@@ -11,7 +11,10 @@ var score := 0
 var wave := 1
 var elapsed := 0.0
 var yaw := 0.0
-var pitch := -0.12
+var pitch := -0.38
+var jump_requested := false
+var sprint_active := false
+var energy := 100.0
 var move_touch_id := -1
 var look_touch_id := -1
 var move_origin := Vector2.ZERO
@@ -63,9 +66,19 @@ func _physics_process(_delta: float) -> void:
 	var direction := (right.normalized() * input_vector.x + forward.normalized() * -input_vector.y)
 	if direction.length() > 1.0:
 		direction = direction.normalized()
-	player.velocity.x = direction.x * 5.2
-	player.velocity.z = direction.z * 5.2
-	player.velocity.y -= 22.0 * get_physics_process_delta_time()
+	var delta := get_physics_process_delta_time()
+	var sprinting := sprint_active and energy > 1.0 and direction.length() > 0.05
+	var move_speed := 8.0 if sprinting else 5.2
+	if sprinting:
+		energy = maxf(0.0, energy - 26.0 * delta)
+	else:
+		energy = minf(100.0, energy + 17.0 * delta)
+	player.velocity.x = direction.x * move_speed
+	player.velocity.z = direction.z * move_speed
+	if jump_requested and player.is_on_floor():
+		player.velocity.y = 8.0
+	jump_requested = false
+	player.velocity.y -= 22.0 * delta
 	player.move_and_slide()
 	player.rotation.y = lerp_angle(player.rotation.y, atan2(-direction.x, -direction.z), 0.14) if direction.length() > 0.08 else player.rotation.y
 
@@ -199,7 +212,8 @@ func _build_player() -> void:
 	player.add_child(body_mesh)
 
 	camera = Camera3D.new()
-	camera.position = Vector3(0, 0.55, 0)
+	camera.position = Vector3(0, 3.0, 5.5)
+	camera.rotation.x = -0.38
 	camera.current = true
 	player.add_child(camera)
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
@@ -239,8 +253,43 @@ func _build_hud() -> void:
 	joystick_knob.visible = false
 	layer.add_child(joystick_knob)
 
+	var jump_button := Button.new()
+	jump_button.text = "قفز"
+	jump_button.custom_minimum_size = Vector2(104, 68)
+	jump_button.anchor_left = 1.0
+	jump_button.anchor_right = 1.0
+	jump_button.anchor_top = 1.0
+	jump_button.anchor_bottom = 1.0
+	jump_button.offset_left = -270
+	jump_button.offset_right = -160
+	jump_button.offset_top = -102
+	jump_button.offset_bottom = -28
+	jump_button.add_theme_font_size_override("font_size", 21)
+	jump_button.add_theme_color_override("font_color", Color(0.04, 0.08, 0.09))
+	jump_button.add_theme_stylebox_override("normal", _button_style(Color(0.35, 0.82, 0.78)))
+	jump_button.pressed.connect(func(): jump_requested = true)
+	layer.add_child(jump_button)
+
+	var sprint_button := Button.new()
+	sprint_button.text = "اندفاع"
+	sprint_button.custom_minimum_size = Vector2(104, 68)
+	sprint_button.anchor_left = 1.0
+	sprint_button.anchor_right = 1.0
+	sprint_button.anchor_top = 1.0
+	sprint_button.anchor_bottom = 1.0
+	sprint_button.offset_left = -390
+	sprint_button.offset_right = -280
+	sprint_button.offset_top = -102
+	sprint_button.offset_bottom = -28
+	sprint_button.add_theme_font_size_override("font_size", 18)
+	sprint_button.add_theme_color_override("font_color", Color(0.04, 0.08, 0.09))
+	sprint_button.add_theme_stylebox_override("normal", _button_style(Color(0.55, 0.72, 0.94)))
+	sprint_button.button_down.connect(func(): sprint_active = true)
+	sprint_button.button_up.connect(func(): sprint_active = false)
+	layer.add_child(sprint_button)
+
 	var tag_button := Button.new()
-	tag_button.text = "TAG"
+	tag_button.text = "جمع"
 	tag_button.custom_minimum_size = Vector2(112, 76)
 	tag_button.anchor_left = 1.0
 	tag_button.anchor_right = 1.0
@@ -345,4 +394,4 @@ func _tag_nearest_target() -> void:
 
 func _update_hud() -> void:
 	if hud != null:
-		hud.text = "CRASH OPS   •   WAVE %02d   •   SCORE %05d   •   BEACONS %02d" % [wave, score, targets.size()]
+		hud.text = "ساحة الاستكشاف   •   المرحلة %02d   •   النقاط %05d   •   المنارات %02d   •   الطاقة %02d%%" % [wave, score, targets.size(), int(energy)]
