@@ -347,8 +347,7 @@ func _add_touch_button(parent: Control, text_value: String, offset: Vector2, dim
 	style.bg_color = tint.darkened(0.18)
 	style.border_color = tint.lightened(0.35)
 	style.set_border_width_all(2)
-	style.set_corner_radius_all(16)
-	button.add_theme_stylebox_override("normal", style)
+	style.set_corner_radius_all(16)	button.add_theme_stylebox_override("normal", style)
 	button.pressed.connect(callback)
 	parent.add_child(button)
 
@@ -697,8 +696,7 @@ func _start_operation(map_key: String) -> void:
 	is_sprinting = false
 	is_crouching = false
 	scope_enabled = false
-	map_visible = true
-	move_touch_id = -1
+	map_visible = true	move_touch_id = -1
 	look_touch_id = -1
 	move_vector = Vector2.ZERO
 	if minimap != null:
@@ -1047,8 +1045,7 @@ func _fire() -> void:
 	if not result.is_empty():
 		var hit: Object = result.get("collider")
 		if hit is CharacterBody3D and hit != player and hit.is_in_group("hostile"):
-			_damage_enemy(hit, float(kit["damage"]))
-	_spawn_tracer(origin, origin + direction * minf(float(kit["range"]), 34.0))
+			_damage_enemy(hit, float(kit["damage"]))	_spawn_tracer(origin, origin + direction * minf(float(kit["range"]), 34.0))
 	_update_hud()
 
 func _spawn_tracer(from: Vector3, to: Vector3) -> void:
@@ -1107,8 +1104,8 @@ func _update_enemies(delta: float) -> void:
 		if distance > 1.7:
 			var direction: Vector3 = to_player.normalized() if state == "CHASE" else (Vector3(enemy.get_meta("patrol_point")) - enemy.global_position).normalized()
 			# Simple local steering: enemies turn around nearby solid cover instead of pushing into it.
-			var probe_from := enemy.global_position + Vector3.UP * 0.65
-			var probe_to := probe_from + direction * 2.2
+			var probe_from: Vector3 = enemy.global_position + Vector3.UP * 0.65
+			var probe_to: Vector3 = probe_from + direction * 2.2
 			var probe := PhysicsRayQueryParameters3D.create(probe_from, probe_to)
 			probe.exclude = [enemy.get_rid()]
 			var obstacle_hit := get_world_3d().direct_space_state.intersect_ray(probe)
